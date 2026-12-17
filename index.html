@@ -137,19 +137,19 @@ sup{font-size:.5em;vertical-align:top;position:relative;top:.12em;letter-spacing
   <label for="e-name0">Name</label><input id="e-name0" maxlength="20">
   <label>Arbeitsort</label><div id="p-arbeit0"></div>
   <label>Fährt über (optional, wenn die Strecke anders verläuft)</label><div id="p-ueber0"></div>
+  <div class="raster"><div><label for="e-hin0">Abfahrt zur Arbeit</label><select id="e-hin0" class="std" data-von="4" data-bis="11"></select></div><div><label for="e-rueck0">Feierabend</label><select id="e-rueck0" class="std" data-von="11" data-bis="23"></select></div></div>
 
   <h3>Person 2</h3>
   <label for="e-name1">Name</label><input id="e-name1" maxlength="20">
   <label>Arbeitsort</label><div id="p-arbeit1"></div>
   <label>Fährt über (optional)</label><div id="p-ueber1"></div>
+  <div class="raster"><div><label for="e-hin1">Abfahrt zur Arbeit</label><select id="e-hin1" class="std" data-von="4" data-bis="11"></select></div><div><label for="e-rueck1">Feierabend</label><select id="e-rueck1" class="std" data-von="11" data-bis="23"></select></div></div>
 
   <h3>Anzeige</h3>
   <div class="raster">
     <div><label for="e-anzahl">Tankstellen je Seite</label><select id="e-anzahl"><option>3</option><option>5</option><option>8</option></select></div>
     <div><label for="e-korridor">Abstand zur Strecke</label><select id="e-korridor"><option value="0.5">0,5 km</option><option value="1">1 km</option><option value="2">2 km</option><option value="3">3 km</option></select></div>
     <div><label for="e-radius">Umkreis Wohnort</label><select id="e-radius"><option value="3">3 km</option><option value="5">5 km</option><option value="10">10 km</option><option value="15">15 km</option></select></div>
-    <div><label for="e-hin">Hinweg (fürs Wetter)</label><select id="e-hin"><option value="5">5 Uhr</option><option value="6">6 Uhr</option><option value="7">7 Uhr</option><option value="8">8 Uhr</option><option value="9">9 Uhr</option></select></div>
-    <div><label for="e-rueck">Rückweg (fürs Wetter)</label><select id="e-rueck"><option value="14">14 Uhr</option><option value="15">15 Uhr</option><option value="16">16 Uhr</option><option value="17">17 Uhr</option><option value="18">18 Uhr</option><option value="19">19 Uhr</option></select></div>
     <div><label for="e-dia">Seiten automatisch wechseln (ohne Tour und To-Do)</label><select id="e-dia"><option value="0">aus</option><option value="15">alle 15 s</option><option value="30">alle 30 s</option><option value="60">jede Minute</option></select></div>
   </div>
   <label class="schalter"><input type="checkbox" id="e-wach"> Bildschirm anlassen (für die Wand)</label>
@@ -193,6 +193,7 @@ const schreib = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } 
 const STANDARD = {key: '', sorte: 'e5', zuhause: null, personen: [{name: 'Ich', arbeit: null, ueber: null}, {name: 'Partnerin', arbeit: null, ueber: null}],
   anzahl: 5, korridor: 1, radius: 5, dia: 0, wach: false, touren: [], tour: -1, hin: 7, rueck: 17};
 const cfg = Object.assign({}, STANDARD, lies('tp-cfg', {}));
+cfg.personen.forEach(p => { if (p.hin == null) p.hin = cfg.hin || 7; if (p.rueck == null) p.rueck = cfg.rueck || 17; });
 const sichern = () => schreib('tp-cfg', cfg);
 
 let meldTimer;
@@ -324,7 +325,7 @@ async function preiseHolen(ids) {
   preise = neu;
 }
 
-const VERSION = '2026-12-17 d';
+const VERSION = '2026-12-17 e';
 // Ausweichweg: Preise aus list.php (enthält bei type=all die Preise) statt aus prices.php
 async function preiseAusListen(ursache) {
   const kreise = [];
@@ -515,8 +516,8 @@ async function wetterHolen() {
     const orte = ids.map(wetterOrt);
     const d = await holen('https://api.open-meteo.com/v1/forecast?timezone=Europe%2FBerlin&forecast_days=3' +
       '&latitude=' + orte.map(o => o.lat).join(',') + '&longitude=' + orte.map(o => o.lng).join(',') +
-      '&current=temperature_2m,weather_code,wind_speed_10m' +
-      '&hourly=temperature_2m,weather_code,precipitation,precipitation_probability' +
+      '&current=temperature_2m,weather_code,wind_speed_10m,relative_humidity_2m' +
+      '&hourly=temperature_2m,weather_code,precipitation,precipitation_probability,relative_humidity_2m' +
       '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max');
     const arr = Array.isArray(d) ? d : [d], by = {};
     ids.forEach((id, k) => { by[id] = arr[k]; });
@@ -535,6 +536,13 @@ function fahrt(h, std) {
   return {tag, std, t, text: WMO[c] || '', regen: h.precipitation_probability[i],
     glatt: (t <= 1 && nass) || c === 56 || c === 57 || c === 66 || c === 67 || (c >= 71 && c <= 77) || c === 85 || c === 86 || c === 48};
 }
+// Welche Fahrtzeiten auf einer Wetter-Seite zählen: Zuhause die Abfahrt jeder Person, am Arbeitsort Hin- und Rückweg dieser Person
+function fahrzeiten(id) {
+  const name = (p, i) => p.name || 'Person ' + (i + 1);
+  if (id === 'w-heim') return cfg.personen.map((p, i) => p.arbeit ? {std: +p.hin, text: name(p, i) + ' Abfahrt', marke: name(p, i)} : null).filter(Boolean);
+  const i = +id.slice(1), p = cfg.personen[i];
+  return [{std: +p.hin, text: 'Hinweg', marke: 'Hinweg'}, {std: +p.rueck, text: 'Rückweg', marke: 'Rückweg'}];
+}
 function wetterSeite(id) {
   if (!cfg.zuhause) return einrichten('Noch kein Wohnort eingetragen.');
   const o = wetterOrt(id);
@@ -543,15 +551,15 @@ function wetterSeite(id) {
   if (wetter.fehler) return '<div class="hinweis">Wetter nicht abrufbar: ' + esc(wetter.fehler) + '</div>';
   const d = wetter.by[id]; if (!d || !d.current) return '<div class="hinweis">Lade …</div>';
   const c = d.current, t = d.daily;
-  const wege = [fahrt(d.hourly, +cfg.hin), fahrt(d.hourly, +cfg.rueck)].filter(Boolean), warn = wege.filter(w => w.glatt);
+  const wege = fahrzeiten(id).map(f => { const w = fahrt(d.hourly, f.std); if (w) w.wer = f.text; return w; }).filter(Boolean), warn = wege.filter(w => w.glatt);
   return '<p class="weg">' + esc(o.name) + '</p><div class="inhalt"><div>' +
     '<div class="wn"><span class="temp">' + grad(c.temperature_2m) + '</span><span class="wtxt">' + esc(WMO[c.weather_code] || '') +
-    '<small>heute ' + grad(t.temperature_2m_min[0]) + ' bis ' + grad(t.temperature_2m_max[0]) + ' · Regen ' + esc(t.precipitation_probability_max[0]) + '\u00a0% · Wind ' + Math.round(c.wind_speed_10m) + '\u00a0km/h</small></span></div>' +
-    '<div class="wf">' + wege.map(w => '<span>' + w.tag + ' ' + w.std + ' Uhr: <b>' + grad(w.t) + '</b> ' + esc(w.text) + (w.regen >= 30 ? ', Regen\u00a0' + esc(w.regen) + '\u00a0%' : '') + '</span>').join('') + '</div>' +
-    (warn.length ? '<div class="warn">Glätte möglich: ' + warn.map(w => w.tag + ' ' + w.std + ' Uhr').join(', ') + '</div>' : '') +
+    '<small>heute ' + grad(t.temperature_2m_min[0]) + ' bis ' + grad(t.temperature_2m_max[0]) + ' · Regen ' + esc(t.precipitation_probability_max[0]) + '\u00a0% · Wind ' + Math.round(c.wind_speed_10m) + '\u00a0km/h' + (c.relative_humidity_2m != null ? ' · Luftfeuchte ' + Math.round(c.relative_humidity_2m) + '\u00a0%' : '') + '</small></span></div>' +
+    '<div class="wf">' + wege.map(w => '<span>' + esc(w.wer) + ', ' + w.tag + ' ' + w.std + ' Uhr: <b>' + grad(w.t) + '</b> ' + esc(w.text) + (w.regen >= 30 ? ', Regen\u00a0' + esc(w.regen) + '\u00a0%' : '') + '</span>').join('') + '</div>' +
+    (warn.length ? '<div class="warn">Glätte möglich: ' + warn.map(w => esc(w.wer) + ' ' + w.tag + ' ' + w.std + ' Uhr').join(', ') + '</div>' : '') +
     '<p class="leise">Morgen ' + grad(t.temperature_2m_min[1]) + ' bis ' + grad(t.temperature_2m_max[1]) + ' · Regen ' + esc(t.precipitation_probability_max[1]) + '\u00a0%</p></div>' +
     '<div><div class="vt">Tagesverlauf, nächste 24 Stunden</div><svg class="verlauf" data-id="' + id + '" role="img" aria-label="Temperatur und Regen der nächsten 24 Stunden"></svg>' +
-    '<div class="leise">Linie: Temperatur · Balken: Regenwahrscheinlichkeit (hell = es regnet laut Vorhersage)</div></div></div>';
+    '<div class="leise">Linie: Temperatur · Balken: Regenwahrscheinlichkeit (hell = es regnet laut Vorhersage) · Zahlen unten: Luftfeuchte</div></div></div>';
 }
 const TAGE = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 function zeichneVerlauf(el) {
@@ -560,7 +568,7 @@ function zeichneVerlauf(el) {
   const h = d.hourly, z = new Date();
   let s = h.time.indexOf(stdKey(z, z.getHours())); if (s < 0) s = 0;
   const n = Math.min(25, h.time.length - s); if (n < 2) return;
-  const W = svg.clientWidth || (el.clientWidth - 32), H = 210, oben = 34, unten = 22, regenH = 48;
+  const W = svg.clientWidth || (el.clientWidth - 32), H = 244, oben = 48, unten = 40, regenH = 48;
   const tz = h.temperature_2m.slice(s, s + n);
   let lo = Math.min.apply(null, tz), hi = Math.max.apply(null, tz);
   if (hi - lo < 4) { const m = (hi + lo) / 2; lo = m - 2; hi = m + 2; }
@@ -575,11 +583,17 @@ function zeichneVerlauf(el) {
   }
   out += '<line x1="0" x2="' + W + '" y1="' + (H - unten) + '" y2="' + (H - unten) + '" stroke="#fff" stroke-opacity=".5"/>';
   if (lo < 0 && hi > 0) out += '<line x1="0" x2="' + W + '" y1="' + y(0).toFixed(1) + '" y2="' + y(0).toFixed(1) + '" stroke="#fff" stroke-dasharray="2 4"/>' + txt(W - 2, y(0) - 4, '0°', 'end');
-  [[+cfg.hin, 'Hinweg'], [+cfg.rueck, 'Rückweg']].forEach(f => {
-    for (let i = 0; i < n; i++) if (+h.time[s + i].slice(11, 13) === f[0]) {
-      out += '<line x1="' + x(i).toFixed(1) + '" x2="' + x(i).toFixed(1) + '" y1="14" y2="' + (H - unten) + '" stroke="#fff" stroke-dasharray="4 4" stroke-opacity=".7"/>' +
-        txt(Math.min(Math.max(x(i), 26), W - 26), 11, f[1]);
-    }
+  const marken = {};  // gleiche Uhrzeit: Namen zusammenfassen
+  fahrzeiten(svg.getAttribute('data-id')).forEach(f => { marken[f.std] = marken[f.std] ? marken[f.std] + ', ' + f.marke : f.marke; });
+  const pos = [];
+  Object.keys(marken).forEach(k => { for (let i = 0; i < n; i++) if (+h.time[s + i].slice(11, 13) === +k) pos.push({x: x(i), t: marken[k]}); });
+  pos.sort((a, b) => a.x - b.x);
+  const rechts = [-1e9, -1e9];  // rechter Rand der Beschriftung je Zeile: nah beieinander -> zweite Zeile
+  pos.forEach(m => {
+    const breit = m.t.length * 7 + 10, mx = Math.min(Math.max(m.x, breit / 2), W - breit / 2);
+    const zeile = mx - breit / 2 < rechts[0] ? 1 : 0; rechts[zeile] = mx + breit / 2;
+    out += '<line x1="' + m.x.toFixed(1) + '" x2="' + m.x.toFixed(1) + '" y1="' + (16 + zeile * 14) + '" y2="' + (H - unten) + '" stroke="#fff" stroke-dasharray="4 4" stroke-opacity=".7"/>' +
+      txt(mx, 11 + zeile * 14, esc(m.t));
   });
   out += '<polyline fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" points="' + tz.map((t, i) => x(i).toFixed(1) + ',' + y(t).toFixed(1)).join(' ') + '"/>';
   let vorher = -1;
@@ -587,6 +601,8 @@ function zeichneVerlauf(el) {
     out += '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(tz[i]).toFixed(1) + '" r="3.5" fill="#fff"/>' + txt(x(i), y(tz[i]) - 9, grad(tz[i]), 'middle', true);
     const std = +h.time[s + i].slice(11, 13), dt = new Date(h.time[s + i].slice(0, 10) + 'T12:00:00');
     // beim Tageswechsel den Wochentag dazuschreiben (z. B. "Do 1")
+    const rf = h.relative_humidity_2m ? h.relative_humidity_2m[s + i] : null;
+    if (rf != null) out += '<text x="' + x(i).toFixed(1) + '" y="' + (H - 23) + '" fill="#b5b5b5" font-size="12" text-anchor="middle">' + Math.round(rf) + '%</text>';
     out += txt(x(i), H - 5, i === 0 ? 'jetzt' : (std < vorher ? TAGE[dt.getDay()] + ' ' : '') + std + (W < 420 ? '' : ' Uhr'));
     vorher = std;
   }
@@ -791,7 +807,8 @@ function oeffnen() { fuellen(); $('einst').classList.add('offen'); $('einst').sc
 let geaendert = false;
 function fuellen() {
   $('e-sorte').value = cfg.sorte; $('e-anzahl').value = String(cfg.anzahl); $('e-korridor').value = String(cfg.korridor);
-  $('e-radius').value = String(cfg.radius); $('e-dia').value = String(cfg.dia); $('e-hin').value = String(cfg.hin); $('e-rueck').value = String(cfg.rueck); $('e-wach').checked = !!cfg.wach; $('e-key').value = cfg.key || ''; $('e-repo').value = cfg.ghRepo || ''; $('e-token').value = cfg.ghToken || '';
+  $('e-radius').value = String(cfg.radius); $('e-dia').value = String(cfg.dia); $('e-wach').checked = !!cfg.wach; $('e-key').value = cfg.key || ''; $('e-repo').value = cfg.ghRepo || ''; $('e-token').value = cfg.ghToken || '';
+  [0, 1].forEach(i => { $('e-hin' + i).value = String(cfg.personen[i].hin); $('e-rueck' + i).value = String(cfg.personen[i].rueck); });
   $('e-name0').value = cfg.personen[0].name; $('e-name1').value = cfg.personen[1].name;
   picker($('p-zuhause'), cfg.zuhause, o => { cfg.zuhause = o; aenderung(); }, 'Ort, Adresse oder Koordinaten');
   [0, 1].forEach(i => {
@@ -800,7 +817,7 @@ function fuellen() {
   });
 }
 function aenderung() { geaendert = true; sichern(); fuellen(); melde('Gespeichert'); }
-[['e-sorte', 'sorte'], ['e-anzahl', 'anzahl'], ['e-korridor', 'korridor'], ['e-radius', 'radius'], ['e-dia', 'dia'], ['e-hin', 'hin'], ['e-rueck', 'rueck']].forEach(([id, k]) =>
+[['e-sorte', 'sorte'], ['e-anzahl', 'anzahl'], ['e-korridor', 'korridor'], ['e-radius', 'radius'], ['e-dia', 'dia']].forEach(([id, k]) =>
   $(id).addEventListener('change', e => { cfg[k] = k === 'sorte' ? e.target.value : +e.target.value; geaendert = true; sichern(); }));
 ['e-name0', 'e-name1'].forEach((id, i) => $(id).addEventListener('change', e => { cfg.personen[i].name = e.target.value.trim() || 'Person ' + (i + 1); geaendert = true; sichern(); }));
 $('e-key').addEventListener('change', e => { cfg.key = e.target.value.trim(); geaendert = true; sichern(); });
@@ -816,6 +833,10 @@ $('e-sync').addEventListener('click', async () => {
 $('e-wach').addEventListener('change', e => { cfg.wach = e.target.checked; sichern(); wachHalten(); });
 $('vollbild').addEventListener('click', () => { const d = document.documentElement; const f = d.requestFullscreen || d.webkitRequestFullscreen; if (f) { try { const r = f.call(d); if (r && r.catch) r.catch(() => melde('Vollbild nicht möglich')); } catch (e) { melde('Vollbild nicht möglich'); } } });
 $('zahnrad').addEventListener('click', oeffnen);
+[].forEach.call(document.querySelectorAll('select.std'), el => {
+  for (let h = +el.dataset.von; h <= +el.dataset.bis; h++) el.insertAdjacentHTML('beforeend', '<option value="' + h + '">' + h + ' Uhr</option>');
+});
+[0, 1].forEach(i => ['hin', 'rueck'].forEach(k => $('e-' + k + i).addEventListener('change', e => { cfg.personen[i][k] = +e.target.value; geaendert = true; sichern(); })));
 $('e-test').addEventListener('click', verbindungTesten);
 $('e-version').textContent = 'Version ' + VERSION;
 $('fertig').addEventListener('click', () => {

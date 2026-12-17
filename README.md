@@ -22,9 +22,10 @@ Oben die **Bereiche**, darunter deren **Seiten** (antippen oder wischen):
   - **Tour:** beliebiges Ziel eingeben. Die festen Arbeitswege bleiben unverändert, die
     letzten Ziele werden gemerkt.
   - **Navi:** öffnet Google Maps mit der Tankstelle als Ziel.
-- **Wetter:** Zuhause und je ein Arbeitsort. Mit Wetter zur Hin- und Rückfahrt (Uhrzeiten in
-  den Einstellungen), Hinweis bei möglicher Glätte und **Tagesverlauf** der nächsten
-  24 Stunden (Temperatur als Linie, Regen als Balken).
+- **Wetter:** Zuhause und je ein Arbeitsort, mit Luftfeuchte. Zuhause steht das Wetter zur
+  Abfahrt jeder Person, am Arbeitsort zu Hin- und Rückweg dieser Person (Arbeitszeiten pro
+  Person in den Einstellungen). Dazu ein Hinweis bei möglicher Glätte und der **Tagesverlauf**
+  der nächsten 24 Stunden (Temperatur als Linie, Regen als Balken, Luftfeuchte als Zahlen).
 - **Notizen:**
   - **To-Do:** Aufgaben eintippen oder per **Mikrofon** einsprechen, abhaken, löschen.
   - **Pinnwand:** Erinnerungen als Zettel, optional mit Datum. Fällige Zettel („Heute“,
