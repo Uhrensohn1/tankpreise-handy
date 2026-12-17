@@ -25,7 +25,8 @@ Oben die **Bereiche**, darunter deren **Seiten** (antippen oder wischen):
 - **Wetter:** Zuhause und je ein Arbeitsort, mit Luftfeuchte. Zuhause steht das Wetter zur
   Abfahrt jeder Person, am Arbeitsort zu Hin- und Rückweg dieser Person (Arbeitszeiten pro
   Person in den Einstellungen). Dazu ein Hinweis bei möglicher Glätte und der **Tagesverlauf**
-  der nächsten 24 Stunden (Temperatur als Linie, Regen als Balken, Luftfeuchte als Zahlen).
+  der nächsten 24 Stunden (Temperatur als Linie, Regen als Balken, darunter alle 3 Stunden
+  Regenwahrscheinlichkeit, Regenmenge in mm, Wind in km/h und Luftfeuchte).
 - **Notizen:**
   - **To-Do:** Aufgaben eintippen oder per **Mikrofon** einsprechen, abhaken, löschen.
   - **Pinnwand:** Erinnerungen als Zettel, optional mit Datum. Fällige Zettel („Heute“,
