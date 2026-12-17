@@ -35,6 +35,9 @@ a{color:inherit}
 .wtxt{font-size:20px}
 .vt{font-size:16px;font-weight:700;margin:10px 0 2px}
 svg.verlauf{display:block;width:100%;overflow:visible}
+.vk{display:flex;gap:6px;margin:6px 0 8px}
+.vk button{flex:1 1 auto;min-width:0;border-width:1px;border-color:#666;border-radius:22px;min-height:40px;padding:4px 2px;font-size:14px}
+.vk button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
 .eingabe{display:flex;gap:8px;align-items:center}
 .eingabe input{flex:1}
 .mic{flex:none;width:52px;padding:0;display:flex;align-items:center;justify-content:center}
@@ -325,7 +328,7 @@ async function preiseHolen(ids) {
   preise = neu;
 }
 
-const VERSION = '2026-12-17 f';
+const VERSION = '2026-12-17 g';
 // Ausweichweg: Preise aus list.php (enthält bei type=all die Preise) statt aus prices.php
 async function preiseAusListen(ursache) {
   const kreise = [];
@@ -517,7 +520,7 @@ async function wetterHolen() {
     const d = await holen('https://api.open-meteo.com/v1/forecast?timezone=Europe%2FBerlin&forecast_days=3' +
       '&latitude=' + orte.map(o => o.lat).join(',') + '&longitude=' + orte.map(o => o.lng).join(',') +
       '&current=temperature_2m,weather_code,wind_speed_10m,relative_humidity_2m' +
-      '&hourly=temperature_2m,weather_code,precipitation,precipitation_probability,relative_humidity_2m,wind_speed_10m' +
+      '&hourly=temperature_2m,weather_code,precipitation,precipitation_probability,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m' +
       '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max');
     const arr = Array.isArray(d) ? d : [d], by = {};
     ids.forEach((id, k) => { by[id] = arr[k]; });
@@ -558,70 +561,100 @@ function wetterSeite(id) {
     '<div class="wf">' + wege.map(w => '<span>' + esc(w.wer) + ', ' + w.tag + ' ' + w.std + ' Uhr: <b>' + grad(w.t) + '</b> ' + esc(w.text) + (w.regen >= 30 ? ', Regen\u00a0' + esc(w.regen) + '\u00a0%' : '') + '</span>').join('') + '</div>' +
     (warn.length ? '<div class="warn">Glätte möglich: ' + warn.map(w => esc(w.wer) + ' ' + w.tag + ' ' + w.std + ' Uhr').join(', ') + '</div>' : '') +
     '<p class="leise">Morgen ' + grad(t.temperature_2m_min[1]) + ' bis ' + grad(t.temperature_2m_max[1]) + ' · Regen ' + esc(t.precipitation_probability_max[1]) + '\u00a0%</p></div>' +
-    '<div><div class="vt">Tagesverlauf, nächste 24 Stunden</div><svg class="verlauf" data-id="' + id + '" role="img" aria-label="Temperatur und Regen der nächsten 24 Stunden"></svg>' +
-    '<div class="leise">Linie: Temperatur · Balken: Regenwahrscheinlichkeit (hell = es regnet laut Vorhersage). Tabelle je 3 Stunden: höchste Regenwahrscheinlichkeit, Regenmenge in mm, stärkster Wind in km/h, Luftfeuchte.</div></div></div>';
+    '<div><div class="vt">Tagesverlauf, nächste 24 Stunden</div>' +
+    '<div class="vk" role="group" aria-label="Diagramm wählen">' + ANSICHTEN.map(x => '<button data-v="' + x.v + '" aria-label="' + (x.v === 'temp' ? 'Temperatur' : x.name) + '" aria-pressed="' + (x.v === ansicht().v) + '">' + x.name + '</button>').join('') + '</div>' +
+    '<svg class="verlauf" data-id="' + id + '" role="img"></svg><div class="leise vleg"></div></div></div>';
 }
 const TAGE = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+// Ansichten des Tagesverlaufs, umschaltbar über Knöpfe über dem Diagramm
+const ANSICHTEN = [
+  {v: 'temp', name: 'Temp.', leg: 'Linie: Temperatur, Zahlen alle 3 Stunden.'},
+  {v: 'regen', name: 'Regen', leg: 'Balken: Regenwahrscheinlichkeit (hell = es regnet laut Vorhersage). Fette Zahlen: höchste Regenwahrscheinlichkeit, graue Zahlen: Regenmenge in mm, je 3 Stunden.'},
+  {v: 'wind', name: 'Wind', leg: 'Linie: Wind in km/h · gestrichelt: Böen · Pfeile: wohin der Wind weht.'},
+  {v: 'feuchte', name: 'Feuchte', leg: 'Linie: Luftfeuchtigkeit in %.'}
+];
+function ansicht() { const a = ANSICHTEN.filter(x => x.v === cfg.verlauf)[0]; return a || ANSICHTEN[0]; }
 function zeichneVerlauf(el) {
   const svg = el.querySelector('svg.verlauf'); if (!svg || !wetter || !wetter.by) return;
   const d = wetter.by[svg.getAttribute('data-id')]; if (!d || !d.hourly) return;
-  const h = d.hourly, z = new Date();
+  const h = d.hourly, z = new Date(), a = ansicht();
+  el.querySelectorAll('.vk button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === a.v ? 'true' : 'false'));
+  const leg = el.querySelector('.vleg'); if (leg) leg.textContent = a.leg;
   let s = h.time.indexOf(stdKey(z, z.getHours())); if (s < 0) s = 0;
   const n = Math.min(25, h.time.length - s); if (n < 2) return;
-  // oben das Diagramm (Temperatur, Regenbalken), darunter eine Tabelle alle 3 Stunden
-  const W = svg.clientWidth || (el.clientWidth - 32), links = 62, oben = 48, regenH = 44, basis = 200, zeileH = 16;
-  const reihen = [['Regen %', 'precipitation_probability'], ['Regen mm', 'precipitation'], ['Wind km/h', 'wind_speed_10m'], ['Feuchte %', 'relative_humidity_2m']].filter(r => h[r[1]]);
-  const H = basis + zeileH * (reihen.length + 1) + 6;
-  const tz = h.temperature_2m.slice(s, s + n);
-  let lo = Math.min.apply(null, tz), hi = Math.max.apply(null, tz);
-  if (hi - lo < 4) { const m = (hi + lo) / 2; lo = m - 2; hi = m + 2; }
-  const tH = basis - oben - regenH - 10;
-  const x = i => links + 10 + i * (W - links - 24) / (n - 1), y = t => oben + (hi - t) / (hi - lo) * tH;
-  const txt = (xx, yy, t, a, w, farbe, gr) => '<text x="' + xx.toFixed(1) + '" y="' + yy.toFixed(1) + '" fill="' + (farbe || '#fff') + '" font-size="' + (gr || 13) + '" text-anchor="' + (a || 'middle') + '"' + (w ? ' font-weight="700"' : '') + '>' + t + '</text>';
+  const W = svg.clientWidth || (el.clientWidth - 32), H = 236, oben = 50, basis = H - 26;
+  const x = i => 16 + i * (W - 32) / (n - 1);
+  const reihe = f => (h[f] || []).slice(s, s + n).map(v => v == null ? 0 : v);
+  const txt = (xx, yy, t, an, w, farbe, gr) => '<text x="' + xx.toFixed(1) + '" y="' + yy.toFixed(1) + '" fill="' + (farbe || '#fff') + '" font-size="' + (gr || 13) + '" text-anchor="' + (an || 'middle') + '"' + (w ? ' font-weight="700"' : '') + '>' + t + '</text>';
+  const komma = v => v.toFixed(1).replace('.', ',');
   let out = '';
-  const bw = Math.max(3, (W - links - 24) / n - 3);
-  for (let i = 0; i < n; i++) {
-    const p = h.precipitation_probability[s + i] || 0;
-    if (p > 0) { const bh = p / 100 * regenH; out += '<rect x="' + (x(i) - bw / 2).toFixed(1) + '" y="' + (basis - bh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" fill="#fff" fill-opacity="' + (h.precipitation[s + i] > 0 ? 0.85 : 0.3) + '"/>'; }
-  }
-  out += '<line x1="' + links + '" x2="' + W + '" y1="' + basis + '" y2="' + basis + '" stroke="#fff" stroke-opacity=".5"/>';
-  out += txt(0, oben + 4, 'Temp.', 'start', false, '#b5b5b5', 12) + txt(0, basis - 4, 'Regen', 'start', false, '#b5b5b5', 12);
-  if (lo < 0 && hi > 0) out += '<line x1="' + links + '" x2="' + W + '" y1="' + y(0).toFixed(1) + '" y2="' + y(0).toFixed(1) + '" stroke="#fff" stroke-dasharray="2 4"/>' + txt(W - 2, y(0) - 4, '0°', 'end');
-  const marken = {};  // gleiche Uhrzeit: Namen zusammenfassen
+  // Fahrzeiten als senkrechte Linien; gleiche Uhrzeit zusammengefasst, nah beieinander -> zweite Zeile
+  const marken = {};
   fahrzeiten(svg.getAttribute('data-id')).forEach(f => { marken[f.std] = marken[f.std] ? marken[f.std] + ', ' + f.marke : f.marke; });
   const pos = [];
   Object.keys(marken).forEach(k => { for (let i = 0; i < n; i++) if (+h.time[s + i].slice(11, 13) === +k) pos.push({x: x(i), t: marken[k]}); });
-  pos.sort((a, b) => a.x - b.x);
-  const rechts = [-1e9, -1e9];  // nah beieinander -> zweite Zeile
+  pos.sort((p, q) => p.x - q.x);
+  const rechts = [-1e9, -1e9];
   pos.forEach(m => {
-    const breit = m.t.length * 7 + 10, mx = Math.min(Math.max(m.x, links + breit / 2), W - breit / 2);
+    const breit = m.t.length * 7 + 10, mx = Math.min(Math.max(m.x, breit / 2), W - breit / 2);
     const zeile = mx - breit / 2 < rechts[0] ? 1 : 0; rechts[zeile] = mx + breit / 2;
-    out += '<line x1="' + m.x.toFixed(1) + '" x2="' + m.x.toFixed(1) + '" y1="' + (16 + zeile * 14) + '" y2="' + basis + '" stroke="#fff" stroke-dasharray="4 4" stroke-opacity=".7"/>' +
-      txt(mx, 11 + zeile * 14, esc(m.t));
+    out += '<line x1="' + m.x.toFixed(1) + '" x2="' + m.x.toFixed(1) + '" y1="' + (16 + zeile * 14) + '" y2="' + basis + '" stroke="#fff" stroke-dasharray="4 4" stroke-opacity=".7"/>' + txt(mx, 11 + zeile * 14, esc(m.t));
   });
-  out += '<polyline fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" points="' + tz.map((t, i) => x(i).toFixed(1) + ',' + y(t).toFixed(1)).join(' ') + '"/>';
-  // Tabelle: Uhrzeit, dann je Reihe ein Wert pro 3-Stunden-Block
-  const zy = k => basis + zeileH * (k + 1);
-  reihen.forEach((r, k) => { out += txt(0, zy(k + 1), r[0], 'start', false, '#b5b5b5', 11); });
-  const block = (feld, i) => h[feld].slice(s + i, s + Math.min(i + 3, n));
-  const wert = {
-    precipitation_probability: i => Math.round(Math.max.apply(null, block('precipitation_probability', i))),
-    precipitation: i => { const mm = block('precipitation', i).reduce((a, b) => a + (b || 0), 0); return mm >= 0.05 ? mm.toFixed(1).replace('.', ',') : '–'; },
-    wind_speed_10m: i => String(Math.round(Math.max.apply(null, block('wind_speed_10m', i)))),
-    relative_humidity_2m: i => String(Math.round(h.relative_humidity_2m[s + i]))
-  };
+  const block = (f, i) => reihe(f).slice(i, Math.min(i + 3, n));
+  const groesst = (f, i) => Math.max.apply(null, block(f, i));
+  if (a.v === 'regen') {
+    const p = reihe('precipitation_probability'), mm = reihe('precipitation'), hoch = basis - oben - 30;
+    const bw = Math.max(3, (W - 32) / n - 3);
+    for (let i = 0; i < n; i++) if (p[i] > 0) {
+      const bh = p[i] / 100 * hoch;
+      out += '<rect x="' + (x(i) - bw / 2).toFixed(1) + '" y="' + (basis - bh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" fill="#fff" fill-opacity="' + (mm[i] > 0 ? 0.85 : 0.3) + '"/>';
+    }
+    for (let i = 0; i < n - 1; i += 3) {
+      const pm = groesst('precipitation_probability', i), summe = block('precipitation', i).reduce((u, v) => u + v, 0);
+      const yy = basis - pm / 100 * hoch - 8;
+      out += txt(x(i), yy, Math.round(pm) + '%', 'middle', true);
+      if (summe >= 0.05) out += txt(x(i), yy - 15, komma(summe), 'middle', false, '#b5b5b5', 12);
+    }
+  } else {
+    // Linien: Temperatur, Wind (mit Böen) oder Luftfeuchte
+    const f = {temp: 'temperature_2m', wind: 'wind_speed_10m', feuchte: 'relative_humidity_2m'}[a.v];
+    const w = reihe(f), boe = a.v === 'wind' ? reihe('wind_gusts_10m') : [];
+    let lo, hi;
+    if (a.v === 'feuchte') { lo = 0; hi = 100; }
+    else if (a.v === 'wind') { lo = 0; hi = Math.max(20, Math.max.apply(null, w.concat(boe)) * 1.1); }
+    else { lo = Math.min.apply(null, w); hi = Math.max.apply(null, w); if (hi - lo < 4) { const m = (hi + lo) / 2; lo = m - 2; hi = m + 2; } }
+    const unten = a.v === 'wind' ? basis - 24 : basis - 6;
+    const y = v => oben + (hi - v) / (hi - lo) * (unten - oben);
+    const linie = (werte, extra) => '<polyline fill="none" stroke="#fff" stroke-linejoin="round" ' + extra + ' points="' + werte.map((v, i) => x(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' ') + '"/>';
+    if (a.v === 'temp' && lo < 0 && hi > 0) out += '<line x1="0" x2="' + W + '" y1="' + y(0).toFixed(1) + '" y2="' + y(0).toFixed(1) + '" stroke="#fff" stroke-dasharray="2 4"/>' + txt(W - 2, y(0) - 4, '0°', 'end');
+    if (boe.length && boe.some(v => v > 0)) out += linie(boe, 'stroke-width="2" stroke-dasharray="6 5" stroke-opacity=".75"');
+    out += linie(w, 'stroke-width="3"');
+    const fmt = a.v === 'temp' ? grad : a.v === 'feuchte' ? (v => Math.round(v) + '%') : (v => String(Math.round(v)));
+    for (let i = 0; i < n; i += 3) {
+      out += '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(w[i]).toFixed(1) + '" r="3.5" fill="#fff"/>' + txt(x(i), y(w[i]) - 9, fmt(w[i]), 'middle', true);
+      const dir = (h.wind_direction_10m || [])[s + i];
+      if (a.v === 'wind' && dir != null) // Pfeil zeigt, wohin der Wind weht
+        out += '<g transform="translate(' + x(i).toFixed(1) + ',' + (basis - 11) + ') rotate(' + ((dir + 180) % 360) + ')"><path d="M0,-8 L0,7 M-5,-2 L0,-8 L5,-2" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g>';
+    }
+  }
+  out += '<line x1="0" x2="' + W + '" y1="' + basis + '" y2="' + basis + '" stroke="#fff" stroke-opacity=".5"/>';
   let vorher = -1;
   for (let i = 0; i < n; i += 3) {
-    out += '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(tz[i]).toFixed(1) + '" r="3.5" fill="#fff"/>' + txt(x(i), y(tz[i]) - 9, grad(tz[i]), 'middle', true);
     const std = +h.time[s + i].slice(11, 13), dt = new Date(h.time[s + i].slice(0, 10) + 'T12:00:00');
     // beim Tageswechsel den Wochentag dazuschreiben (z. B. "Fr 2")
-    out += txt(x(i), zy(0), i === 0 ? 'jetzt' : (std < vorher ? TAGE[dt.getDay()] + ' ' : '') + std + (W < 420 ? '' : ' Uhr'), 'middle', true, '#fff', 12);
-    reihen.forEach((r, k) => { if (i < n - 1) out += txt(x(i), zy(k + 1), wert[r[1]](i), 'middle', false, '#fff', 12); });
+    out += txt(x(i), H - 6, i === 0 ? 'jetzt' : (std < vorher ? TAGE[dt.getDay()] + ' ' : '') + std + (W < 420 ? '' : ' Uhr'), 'middle', true, '#fff', 12);
     vorher = std;
   }
+  svg.setAttribute('aria-label', a.name + ', nächste 24 Stunden');
   svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('height', H);
   svg.innerHTML = out;
 }
+// Knopf gedrückt: alle Wetterseiten auf diese Ansicht umstellen
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('.vk button'); if (!b) return;
+  cfg.verlauf = b.dataset.v; sichern();
+  document.querySelectorAll('.seite').forEach(el => zeichneVerlauf(el));
+});
 
 // ---------- Notizen: To-Do und Pinnwand (nur auf diesem Gerät gespeichert) ----------
 let todos = lies('tp-todo', []), pinns = lies('tp-pinn', []);
@@ -798,8 +831,20 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { wa
 let diaTimer;
 // Automatischer Wechsel über alle Bereiche; Tour und To-Do werden übersprungen,
 // und wer gerade dort ist, wird nicht weggeblättert
+// Wer scrollt oder tippt, wird nicht weggeblättert: Pause, bis PAUSE Sekunden lang nichts passiert
+const PAUSE = 10;
+let ruheBis = 0, ruheTimer;
+function bedient() {
+  if (!(+cfg.dia > 0)) return;
+  ruheBis = Date.now() + PAUSE * 1000;
+  clearInterval(diaTimer); clearTimeout(ruheTimer);
+  ruheTimer = setTimeout(diaNeu, PAUSE * 1000 + 50);
+}
+document.addEventListener('scroll', e => { if (e.target && e.target.classList && e.target.classList.contains('seite')) bedient(); }, true);
+['touchstart', 'pointerdown', 'wheel', 'keydown'].forEach(t => document.addEventListener(t, bedient, {passive: true, capture: true}));
 function diaNeu() {
   clearInterval(diaTimer);
+  if (Date.now() < ruheBis) return;  // ruheTimer startet die Diashow danach wieder
   if (+cfg.dia > 0) diaTimer = setInterval(() => {
     if ($('einst').classList.contains('offen') || !seiten.length || seiten[aktiv].dia === false) return;
     if (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
