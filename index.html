@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Tankpreise</title>
+<meta name="description" content="Günstigste Tankstellen am Wohnort, an zwei Arbeitswegen und auf geplanten Touren. Dunkle Anzeige fürs Handy oder als Dauerbildschirm.">
+<style>
+:root{--bg:#000;--ink:#fff;--mute:#b5b5b5;--line:#fff;--feld:#161616}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:2px solid var(--line);border-radius:10px;min-height:44px;padding:6px 14px;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+button.voll{background:var(--ink);color:var(--bg);font-weight:700}
+input,select{background:var(--feld);border:2px solid #555;border-radius:10px;min-height:46px;padding:8px 12px;font-size:16px;width:100%}
+a{color:inherit}
+#app{display:flex;flex-direction:column;height:100%}
+#kopf{display:flex;align-items:center;gap:10px;padding:10px 14px 8px;border-bottom:3px solid var(--line)}
+#kopf .t{flex:1;overflow:hidden}
+#kopf h1{margin:0;font-size:22px;line-height:1.15;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#stand{font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.icon{border:0;padding:6px;min-width:44px;display:flex;align-items:center;justify-content:center}
+.icon svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#reiter{display:flex;gap:6px;padding:8px 10px;overflow-x:auto;border-bottom:1px solid #444;scrollbar-width:none}
+#reiter::-webkit-scrollbar{display:none}
+#reiter button{flex:none;border-width:1px;border-color:#555;border-radius:22px;padding:4px 14px;min-height:38px;font-size:15px}
+#reiter button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+#seiten{flex:1;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none}
+#seiten::-webkit-scrollbar{display:none}
+.seite{flex:0 0 100%;width:100%;scroll-snap-align:start;overflow-y:auto;padding:14px 16px 24px}
+.weg{color:var(--mute);font-size:16px;margin:0 0 6px}
+.best{font-size:clamp(64px,22vw,140px);font-weight:800;line-height:1;letter-spacing:-2px;margin:6px 0 4px}
+sup{font-size:.5em;vertical-align:top;position:relative;top:.12em;letter-spacing:0}
+.wo{font-size:19px;margin-bottom:14px}
+.wo b{font-weight:700}
+.liste{list-style:none;margin:0;padding:0}
+.liste li{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);padding:8px 0}
+.liste .p{font-size:26px;font-weight:700;flex:none;width:3.3em}
+.liste .n{flex:1;overflow:hidden}
+.liste .n div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.liste .n small{color:var(--mute);font-size:14px}
+.navi{flex:none;border:1px solid #777;border-radius:10px;padding:8px 10px;font-size:14px;text-decoration:none;min-height:40px;display:flex;align-items:center}
+.zu{opacity:.55}
+.hinweis{font-size:18px;margin:18px 0;color:var(--ink)}
+.hinweis p{color:var(--mute);font-size:16px}
+.leise{color:var(--mute);font-size:14px}
+.reihe{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.reihe input{flex:1 1 200px;width:auto}
+.treffer{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.treffer button{text-align:left;border-width:1px;border-color:#666}
+.treffer small{display:block;color:var(--mute);font-size:13px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.chips button{border-width:1px;border-radius:22px;min-height:40px;font-size:15px}
+.chips button.an{background:var(--ink);color:var(--bg)}
+@media (orientation:landscape) and (min-width:600px){
+  .inhalt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:24px;align-items:start}
+  .best{font-size:clamp(64px,13vw,150px)}
+}
+/* Einstellungen */
+#einst{position:fixed;inset:0;background:var(--bg);overflow-y:auto;padding:0 16px 40px;display:none;z-index:5}
+#einst.offen{display:block}
+#einst .kopf2{position:sticky;top:0;background:var(--bg);display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:3px solid var(--line);margin-bottom:8px;z-index:1}
+#einst h2{margin:0;flex:1;font-size:22px}
+#einst h3{font-size:18px;margin:22px 0 8px;border-top:1px solid #444;padding-top:14px}
+#einst label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+.ort{font-size:17px;margin:2px 0 6px}
+.ort b{font-weight:700}
+.raster{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.schalter{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px;color:var(--ink)!important}
+.schalter input{width:24px;height:24px;min-height:0}
+#meldung{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;display:none;z-index:9;max-width:92vw}
+@media (prefers-reduced-motion:reduce){#seiten{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="kopf">
+    <div class="t"><h1 id="titel">Tankpreise</h1><span id="stand"></span></div>
+    <button class="icon" id="neu" aria-label="Aktualisieren"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+    <button class="icon" id="zahnrad" aria-label="Einstellungen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </div>
+  <div id="reiter" role="tablist"></div>
+  <div id="seiten"></div>
+</div>
+
+<div id="einst" role="dialog" aria-label="Einstellungen">
+  <div class="kopf2"><h2>Einstellungen</h2><button class="voll" id="fertig">Fertig</button></div>
+  <p class="leise">Alles wird nur auf diesem Gerät gespeichert.</p>
+
+  <h3>Spritsorte</h3>
+  <select id="e-sorte"><option value="e5">Super E5</option><option value="e10">Super E10</option><option value="diesel">Diesel</option></select>
+
+  <h3>Wohnort</h3>
+  <div id="p-zuhause"></div>
+
+  <h3>Person 1</h3>
+  <label for="e-name0">Name</label><input id="e-name0" maxlength="20">
+  <label>Arbeitsort</label><div id="p-arbeit0"></div>
+  <label>Fährt über (optional, wenn die Strecke anders verläuft)</label><div id="p-ueber0"></div>
+
+  <h3>Person 2</h3>
+  <label for="e-name1">Name</label><input id="e-name1" maxlength="20">
+  <label>Arbeitsort</label><div id="p-arbeit1"></div>
+  <label>Fährt über (optional)</label><div id="p-ueber1"></div>
+
+  <h3>Anzeige</h3>
+  <div class="raster">
+    <div><label for="e-anzahl">Tankstellen je Seite</label><select id="e-anzahl"><option>3</option><option>5</option><option>8</option></select></div>
+    <div><label for="e-korridor">Abstand zur Strecke</label><select id="e-korridor"><option value="0.5">0,5 km</option><option value="1">1 km</option><option value="2">2 km</option><option value="3">3 km</option></select></div>
+    <div><label for="e-radius">Umkreis Wohnort</label><select id="e-radius"><option value="3">3 km</option><option value="5">5 km</option><option value="10">10 km</option><option value="15">15 km</option></select></div>
+    <div><label for="e-dia">Seiten automatisch wechseln</label><select id="e-dia"><option value="0">aus</option><option value="15">alle 15 s</option><option value="30">alle 30 s</option><option value="60">jede Minute</option></select></div>
+  </div>
+  <label class="schalter"><input type="checkbox" id="e-wach"> Bildschirm anlassen (für die Wand)</label>
+  <button id="vollbild">Vollbild</button>
+
+  <h3>Tankerkönig-Schlüssel</h3>
+  <label for="e-key">Aus der E-Mail von Tankerkönig. Ohne Schlüssel laufen Demo-Daten.</label>
+  <input id="e-key" autocomplete="off" spellcheck="false" placeholder="12345678-abcd-…">
+  <p class="leise">Preise: Tankerkönig (MTS-K, CC BY 4.0). Strecken und Ortssuche: OpenStreetMap.</p>
+</div>
+<div id="meldung" role="status" aria-live="polite"></div>
+
+<script>
+{
+const TK = 'https://creativecommons.tankerkoenig.de/json/';
+const DEMO = '00000000-0000-0000-0000-000000000002';
+const OSRM = 'https://router.project-osrm.org/route/v1/driving/';
+const NOMI = 'https://nominatim.openstreetmap.org/';
+const SORTEN = {e5: 'Super E5', e10: 'Super E10', diesel: 'Diesel'};
+const RADIUS = 6, ABSTAND = 10, TAG = 864e5;
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---------- Speicher ----------
+const lies = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+const schreib = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const STANDARD = {key: '', sorte: 'e5', zuhause: null, personen: [{name: 'Ich', arbeit: null, ueber: null}, {name: 'Partnerin', arbeit: null, ueber: null}],
+  anzahl: 5, korridor: 1, radius: 5, dia: 0, wach: false, touren: [], tour: -1};
+const cfg = Object.assign({}, STANDARD, lies('tp-cfg', {}));
+const sichern = () => schreib('tp-cfg', cfg);
+
+let meldTimer;
+function melde(t) { const m = $('meldung'); m.textContent = t; m.style.display = 'block'; clearTimeout(meldTimer); meldTimer = setTimeout(() => { m.style.display = 'none'; }, 3500); }
+
+async function holen(url) {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 20000);
+  try { const r = await fetch(url, {signal: ctl.signal}); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+  finally { clearTimeout(t); }
+}
+
+// ---------- Geometrie ----------
+function km(a, b) {
+  const r = Math.PI / 180, la1 = a[0] * r, la2 = b[0] * r;
+  const h = Math.sin((la2 - la1) / 2) ** 2 + Math.cos(la1) * Math.cos(la2) * Math.sin((b[1] - a[1]) * r / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+}
+function zurRoute(p, pts) {
+  const kx = 111.32 * Math.cos(p[0] * Math.PI / 180), ky = 110.57;
+  let best = Infinity, pos = 0, gef = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const ax = (pts[i][1] - p[1]) * kx, ay = (pts[i][0] - p[0]) * ky;
+    const dx = (pts[i + 1][1] - p[1]) * kx - ax, dy = (pts[i + 1][0] - p[0]) * ky - ay;
+    const l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l)) : 0;
+    const d = Math.hypot(ax + t * dx, ay + t * dy), seg = Math.sqrt(l);
+    if (d < best) { best = d; pos = gef + t * seg; }
+    gef += seg;
+  }
+  return [best, pos];
+}
+function stuetz(pts, alle) {
+  const out = [pts[0]]; let seit = 0;
+  for (let i = 1; i < pts.length; i++) { seit += km(pts[i - 1], pts[i]); if (seit >= alle) { out.push(pts[i]); seit = 0; } }
+  if (out[out.length - 1] !== pts[pts.length - 1]) out.push(pts[pts.length - 1]);
+  return out;
+}
+
+// ---------- Orte und Strecken ----------
+function kurz(a, fb) { a = a || {}; return a.city || a.town || a.village || a.municipality || a.suburb || fb; }
+async function suchen(q) {
+  const m = q.match(/^\s*(-?\d{1,2}[.,]\d+)\s*[,; ]\s*(-?\d{1,3}[.,]\d+)\s*$/);
+  if (m) return [await punktName(+m[1].replace(',', '.'), +m[2].replace(',', '.'))];
+  const r = await holen(NOMI + 'search?format=jsonv2&addressdetails=1&limit=5&countrycodes=de&accept-language=de&q=' + encodeURIComponent(q));
+  return r.map(t => ({name: q.length <= 18 && q.indexOf(',') < 0 ? q.trim() : kurz(t.address, q.split(',')[0].trim()),
+    info: t.display_name, lat: +(+t.lat).toFixed(5), lng: +(+t.lon).toFixed(5)}));
+}
+async function punktName(lat, lng) {
+  let name = 'Punkt', info = '';
+  try { const r = await holen(NOMI + 'reverse?format=jsonv2&zoom=16&accept-language=de&lat=' + lat + '&lon=' + lng); name = kurz(r.address, name); info = r.display_name || ''; } catch (e) {}
+  return {name, info, lat: +lat.toFixed(5), lng: +lng.toFixed(5)};
+}
+const schl = wege => wege.filter(Boolean).map(w => w.lat.toFixed(4) + ',' + w.lng.toFixed(4)).join('|');
+async function strecke(wege) {
+  wege = wege.filter(Boolean);
+  const k = 'tp-r-' + schl(wege), alt = lies(k, null);
+  if (alt) return alt;
+  const d = await holen(OSRM + wege.map(w => w.lng + ',' + w.lat).join(';') + '?overview=full&geometries=geojson');
+  if (d.code !== 'Ok' || !d.routes || !d.routes.length) throw new Error('Keine Strecke gefunden');
+  const r = d.routes[0], pts = r.geometry.coordinates.map(c => [c[1], c[0]]);
+  const duenn = [pts[0]];
+  for (let i = 1; i < pts.length - 1; i++) if (km(duenn[duenn.length - 1], pts[i]) >= 0.3) duenn.push(pts[i]);
+  duenn.push(pts[pts.length - 1]);
+  const neu = {km: Math.round(r.distance / 1000), min: Math.round(r.duration / 60), punkte: duenn.map(p => [+p[0].toFixed(5), +p[1].toFixed(5)])};
+  schreib(k, neu);
+  return neu;
+}
+
+// ---------- Tankstellen ----------
+const key = () => (cfg.key || '').trim() || DEMO;
+const umkreisCache = {};
+async function umkreis(lat, lng, rad) {
+  const k = lat.toFixed(3) + ',' + lng.toFixed(3) + ',' + rad;
+  if (!umkreisCache[k]) umkreisCache[k] = holen(TK + 'list.php?type=all&sort=dist&lat=' + lat + '&lng=' + lng + '&rad=' + rad + '&apikey=' + key())
+    .then(d => { if (!d.ok) throw new Error(d.message || 'Tankerkönig-Fehler'); return d.stations || []; })
+    .catch(e => { delete umkreisCache[k]; throw e; });
+  return umkreisCache[k];
+}
+function station(s, extra) {
+  return Object.assign({id: s.id, n: (s.brand || s.name || '').trim(), o: (s.place || '').trim(), str: ((s.street || '') + ' ' + (s.houseNumber || '')).trim(), lat: s.lat, lng: s.lng}, extra);
+}
+// Tankstellen-Liste einer Seite: einmal am Tag neu ermitteln, Preise jedes Mal frisch
+async function tankstellenRoute(r) {
+  const k = 'tp-s-' + cfg.korridor + '-' + r.punkte.length + '-' + r.punkte[0] + r.punkte[r.punkte.length - 1], alt = lies(k, null);
+  if (alt && Date.now() - alt.t < TAG) return alt.liste;
+  const alle = {};
+  for (const p of stuetz(r.punkte, ABSTAND)) for (const s of await umkreis(p[0], p[1], RADIUS)) alle[s.id] = s;
+  const liste = [];
+  for (const id in alle) { const s = alle[id], d = zurRoute([s.lat, s.lng], r.punkte); if (d[0] <= cfg.korridor) liste.push(station(s, {km: Math.round(d[1])})); }
+  schreib(k, {t: Date.now(), liste});
+  return liste;
+}
+async function tankstellenHeim(z) {
+  const k = 'tp-h-' + schl([z]) + '-' + cfg.radius, alt = lies(k, null);
+  if (alt && Date.now() - alt.t < TAG) return alt.liste;
+  const liste = (await umkreis(z.lat, z.lng, cfg.radius)).map(s => station(s, {dist: s.dist}));
+  schreib(k, {t: Date.now(), liste});
+  return liste;
+}
+let preise = {};
+async function preiseHolen(ids) {
+  ids = ids.filter((v, i) => ids.indexOf(v) === i);
+  const neu = {};
+  for (let i = 0; i < ids.length; i += 10) {
+    const d = await holen(TK + 'prices.php?ids=' + ids.slice(i, i + 10).join(',') + '&apikey=' + key());
+    if (!d.ok) throw new Error(d.message || 'Tankerkönig-Fehler');
+    Object.assign(neu, d.prices);
+  }
+  preise = neu;
+}
+
+// ---------- Seiten ----------
+let seiten = [], daten = {}, aktiv = 0;
+function seitenListe() {
+  const l = [{id: 'heim', titel: cfg.zuhause ? 'Zuhause' : 'Zuhause'}];
+  cfg.personen.forEach((p, i) => l.push({id: 'p' + i, titel: p.name || 'Person ' + (i + 1)}));
+  l.push({id: 'tour', titel: 'Tour'});
+  return l;
+}
+function aufbauen() {
+  seiten = seitenListe();
+  $('reiter').innerHTML = seiten.map((s, i) => '<button role="tab" data-i="' + i + '" aria-selected="' + (i === aktiv) + '">' + esc(s.titel) + '</button>').join('');
+  $('seiten').innerHTML = seiten.map(s => '<section class="seite" id="s-' + s.id + '" role="tabpanel"></section>').join('');
+  seiten.forEach(s => zeichne(s.id));
+  gehe(aktiv, false);
+}
+function gehe(i, weich) {
+  aktiv = (i + seiten.length) % seiten.length;
+  const c = $('seiten');
+  c.scrollTo({left: aktiv * c.clientWidth, behavior: weich === false ? 'auto' : 'smooth'});
+  markiere();
+}
+function markiere() {
+  [].forEach.call($('reiter').children, (b, i) => b.setAttribute('aria-selected', i === aktiv));
+  const b = $('reiter').children[aktiv]; if (b && b.scrollIntoView) b.scrollIntoView({block: 'nearest', inline: 'nearest'});
+  const s = seiten[aktiv]; $('titel').textContent = s ? s.titel : 'Tankpreise';
+}
+$('seiten').addEventListener('scroll', () => {
+  const c = $('seiten'), i = Math.round(c.scrollLeft / Math.max(1, c.clientWidth));
+  if (i !== aktiv && i >= 0 && i < seiten.length) { aktiv = i; markiere(); }
+}, {passive: true});
+$('reiter').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { gehe(+b.dataset.i); diaNeu(); } });
+addEventListener('resize', () => gehe(aktiv, false));
+addEventListener('keydown', e => { if ($('einst').classList.contains('offen') || /INPUT|SELECT/.test(e.target.tagName)) return; if (e.key === 'ArrowRight') gehe(aktiv + 1); if (e.key === 'ArrowLeft') gehe(aktiv - 1); });
+
+function preisHtml(p) { const t = p.toFixed(3).replace('.', ','); return esc(t.slice(0, -1)) + '<sup>' + esc(t.slice(-1)) + '</sup>'; }
+function mitPreis(liste) {
+  const out = [];
+  for (const s of liste) { const p = preise[s.id]; if (p && p.status === 'open' && typeof p[cfg.sorte] === 'number' && p[cfg.sorte] > 0) out.push(Object.assign({p: p[cfg.sorte]}, s)); }
+  return out.sort((a, b) => a.p - b.p || (a.km || 0) - (b.km || 0));
+}
+const navi = s => 'https://www.google.com/maps/dir/?api=1&destination=' + s.lat + ',' + s.lng;
+function wo(s) { return s.km != null ? 'bei km ' + s.km : (s.dist != null ? s.dist.toFixed(1).replace('.', ',') + ' km entfernt' : ''); }
+function block(d) {
+  if (d.fehler) return '<div class="hinweis">' + esc(d.fehler) + '</div>';
+  if (!d.liste) return '<div class="hinweis">Lade …</div>';
+  const l = mitPreis(d.liste).slice(0, Math.max(+cfg.anzahl, 1));
+  if (!l.length) return '<div class="hinweis">Gerade keine geöffnete Tankstelle mit ' + esc(SORTEN[cfg.sorte]) + '.</div>';
+  const b = l[0];
+  return '<div class="inhalt"><div><div class="best">' + preisHtml(b.p) + '</div><div class="wo"><b>' + esc(b.n) + '</b>, ' + esc(b.o) + '<br><span class="leise">' + esc(b.str) + ' · ' + esc(wo(b)) + '</span></div>' +
+    '<a class="navi" style="display:inline-flex" href="' + esc(navi(b)) + '" target="_blank" rel="noopener">Navigation starten</a></div>' +
+    '<ol class="liste">' + l.slice(1).map(s => '<li><span class="p">' + preisHtml(s.p) + '</span><span class="n"><div>' + esc(s.n) + ', ' + esc(s.o) + '</div><small>' + esc(wo(s)) + '</small></span><a class="navi" href="' + esc(navi(s)) + '" target="_blank" rel="noopener">Navi</a></li>').join('') + '</ol></div>';
+}
+function einrichten(text) { return '<div class="hinweis">' + esc(text) + '<p>In den Einstellungen auswählen, danach wird es gespeichert.</p><button class="voll" data-act="einst">Einstellungen öffnen</button></div>'; }
+function zeichne(id) {
+  const el = $('s-' + id); if (!el) return;
+  const d = daten[id] || {};
+  if (id === 'heim') {
+    el.innerHTML = cfg.zuhause ? '<p class="weg">Rund um ' + esc(cfg.zuhause.name) + ' · ' + esc(cfg.radius) + ' km</p>' + block(d) : einrichten('Noch kein Wohnort eingetragen.');
+  } else if (id === 'tour') {
+    const t = cfg.touren[cfg.tour];
+    el.innerHTML = '<p class="weg">Ein Ziel eingeben, das ändert die festen Arbeitswege nicht.</p><div id="p-tour"></div>' +
+      (cfg.touren.length ? '<div class="chips">' + cfg.touren.map((x, i) => '<button data-tour="' + i + '" class="' + (i === cfg.tour ? 'an' : '') + '">' + esc(x.name) + '</button>').join('') + (t ? '<button data-act="tourweg">Tour löschen</button>' : '') + '</div>' : '') +
+      (t ? '<p class="weg">' + esc((cfg.zuhause || {}).name || '') + ' → ' + esc(t.name) + (d.r ? ' · ' + d.r.km + ' km · ' + d.r.min + ' Min.' : '') + '</p>' + block(d) : '');
+    picker($('p-tour'), null, o => { cfg.touren = cfg.touren.filter(x => schl([x]) !== schl([o])); cfg.touren.unshift(o); cfg.touren = cfg.touren.slice(0, 6); cfg.tour = 0; sichern(); laden(['tour']); }, 'Ziel, z. B. Koblenz oder eine Adresse', !cfg.zuhause);
+  } else {
+    const i = +id.slice(1), p = cfg.personen[i];
+    if (!cfg.zuhause) el.innerHTML = einrichten('Noch kein Wohnort eingetragen.');
+    else if (!p.arbeit) el.innerHTML = einrichten('Für ' + (p.name || 'diese Person') + ' ist noch kein Arbeitsort eingetragen.');
+    else el.innerHTML = '<p class="weg">' + esc(cfg.zuhause.name) + (p.ueber ? ' → ' + esc(p.ueber.name) : '') + ' → ' + esc(p.arbeit.name) + (d.r ? ' · ' + d.r.km + ' km · ' + d.r.min + ' Min.' : '') + '</p>' + block(d);
+  }
+}
+$('seiten').addEventListener('click', e => {
+  const b = e.target.closest('[data-act],[data-tour]'); if (!b) return;
+  if (b.dataset.act === 'einst') oeffnen();
+  else if (b.dataset.act === 'tourweg') { cfg.touren.splice(cfg.tour, 1); cfg.tour = cfg.touren.length ? 0 : -1; sichern(); laden(['tour']); }
+  else if (b.dataset.tour != null) { cfg.tour = +b.dataset.tour; sichern(); laden(['tour']); }
+});
+
+// Ortsauswahl: suchen, Treffer antippen, gespeichert
+function picker(box, aktuell, waehlen, platzhalter, gesperrt) {
+  box.innerHTML = (aktuell !== undefined && aktuell !== null ? '<div class="ort"><b>' + esc(aktuell.name) + '</b> <span class="leise">' + esc(aktuell.lat + ', ' + aktuell.lng) + '</span></div>' : '') +
+    '<div class="reihe"><input type="search" placeholder="' + esc(platzhalter || 'Ort, Adresse oder Koordinaten') + '" enterkeyhint="search"' + (gesperrt ? ' disabled' : '') + '>' +
+    '<button data-x="suche"' + (gesperrt ? ' disabled' : '') + '>Suchen</button><button data-x="gps"' + (gesperrt ? ' disabled' : '') + '>Hier</button>' +
+    (aktuell ? '<button data-x="weg">Entfernen</button>' : '') + '</div><div class="treffer"></div>' + (gesperrt ? '<p class="leise">Zuerst in den Einstellungen den Wohnort eintragen.</p>' : '');
+  const inp = box.querySelector('input'), tr = box.querySelector('.treffer');
+  let liste = [];
+  const zeige = l => { liste = l; tr.innerHTML = l.length ? l.map((o, i) => '<button data-i="' + i + '">' + esc(o.name) + '<small>' + esc(o.info) + '</small></button>').join('') : '<span class="leise">Nichts gefunden. Genauer eingeben, z. B. mit Postleitzahl.</span>'; };
+  const los = async () => { const q = inp.value.trim(); if (!q) return; tr.innerHTML = '<span class="leise">Suche …</span>'; try { zeige(await suchen(q)); } catch (e) { tr.innerHTML = '<span class="leise">Suche gerade nicht möglich (' + esc(e.message) + ').</span>'; } };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); los(); } });
+  box.onclick = e => {
+    const b = e.target.closest('button'); if (!b || !box.contains(b)) return;
+    if (b.dataset.x === 'suche') los();
+    else if (b.dataset.x === 'weg') waehlen(null);
+    else if (b.dataset.x === 'gps') {
+      if (!navigator.geolocation) return melde('Standort wird nicht unterstützt');
+      tr.innerHTML = '<span class="leise">Standort wird bestimmt …</span>';
+      navigator.geolocation.getCurrentPosition(async p => zeige([await punktName(p.coords.latitude, p.coords.longitude)]),
+        () => { tr.innerHTML = '<span class="leise">Standort nicht verfügbar.</span>'; }, {enableHighAccuracy: true, timeout: 15000});
+    } else if (b.dataset.i != null) { const o = liste[+b.dataset.i]; waehlen({name: o.name, lat: o.lat, lng: o.lng}); }
+  };
+}
+
+// ---------- Laden ----------
+let laeuft = false, nochmal = false;
+async function laden(nur) {
+  if (laeuft) { nochmal = true; return; } laeuft = true;
+  $('stand').textContent = 'lädt …';
+  const ziele = nur || seiten.map(s => s.id);
+  try {
+    const listen = {};
+    for (const id of ziele) {
+      const d = daten[id] = {};
+      try {
+        if (id === 'heim') { if (cfg.zuhause) d.liste = await tankstellenHeim(cfg.zuhause); }
+        else if (id === 'tour') { const t = cfg.touren[cfg.tour]; if (cfg.zuhause && t) { d.r = await strecke([cfg.zuhause, t]); d.liste = await tankstellenRoute(d.r); } }
+        else { const p = cfg.personen[+id.slice(1)]; if (cfg.zuhause && p.arbeit) { d.r = await strecke([cfg.zuhause, p.ueber, p.arbeit]); d.liste = await tankstellenRoute(d.r); } }
+      } catch (e) { d.fehler = 'Konnte nicht geladen werden: ' + e.message; }
+      if (d.liste) listen[id] = d.liste;
+    }
+    const ids = [].concat.apply([], Object.keys(daten).map(k => (daten[k].liste || []).map(s => s.id)));
+    if (ids.length) await preiseHolen(ids);
+    const z = new Date();
+    $('stand').textContent = SORTEN[cfg.sorte] + ' · ' + (cfg.key ? '' : 'Demo · ') + 'Stand ' + String(z.getHours()).padStart(2, '0') + ':' + String(z.getMinutes()).padStart(2, '0');
+  } catch (e) {
+    $('stand').textContent = 'Fehler';
+    melde('Preise nicht abrufbar: ' + e.message);
+  }
+  laeuft = false;
+  seiten.forEach(s => zeichne(s.id));
+  if (nochmal) { nochmal = false; laden(); }
+}
+$('neu').addEventListener('click', () => laden());
+setInterval(() => { if (!document.hidden) laden(); }, 10 * 60 * 1000); // alle 10 Minuten (Tankerkönig erlaubt höchstens alle 5)
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { wachHalten(); } });
+
+// ---------- Diashow und Wachhalten ----------
+let diaTimer;
+function diaNeu() { clearInterval(diaTimer); if (+cfg.dia > 0) diaTimer = setInterval(() => { if (!$('einst').classList.contains('offen')) gehe(aktiv + 1); }, cfg.dia * 1000); }
+let sperre = null;
+async function wachHalten() {
+  if (!cfg.wach) { if (sperre) { sperre.release(); sperre = null; } return; }
+  try { if (navigator.wakeLock && !sperre) { sperre = await navigator.wakeLock.request('screen'); sperre.addEventListener('release', () => { sperre = null; }); } } catch (e) {}
+}
+
+// ---------- Einstellungen ----------
+function oeffnen() { fuellen(); $('einst').classList.add('offen'); $('einst').scrollTop = 0; }
+let geaendert = false;
+function fuellen() {
+  $('e-sorte').value = cfg.sorte; $('e-anzahl').value = String(cfg.anzahl); $('e-korridor').value = String(cfg.korridor);
+  $('e-radius').value = String(cfg.radius); $('e-dia').value = String(cfg.dia); $('e-wach').checked = !!cfg.wach; $('e-key').value = cfg.key || '';
+  $('e-name0').value = cfg.personen[0].name; $('e-name1').value = cfg.personen[1].name;
+  picker($('p-zuhause'), cfg.zuhause, o => { cfg.zuhause = o; aenderung(); }, 'Ort, Adresse oder Koordinaten');
+  [0, 1].forEach(i => {
+    picker($('p-arbeit' + i), cfg.personen[i].arbeit, o => { cfg.personen[i].arbeit = o; aenderung(); });
+    picker($('p-ueber' + i), cfg.personen[i].ueber, o => { cfg.personen[i].ueber = o; aenderung(); }, 'Zwischenort (optional)');
+  });
+}
+function aenderung() { geaendert = true; sichern(); fuellen(); melde('Gespeichert'); }
+[['e-sorte', 'sorte'], ['e-anzahl', 'anzahl'], ['e-korridor', 'korridor'], ['e-radius', 'radius'], ['e-dia', 'dia']].forEach(([id, k]) =>
+  $(id).addEventListener('change', e => { cfg[k] = k === 'sorte' ? e.target.value : +e.target.value; geaendert = true; sichern(); }));
+['e-name0', 'e-name1'].forEach((id, i) => $(id).addEventListener('change', e => { cfg.personen[i].name = e.target.value.trim() || 'Person ' + (i + 1); geaendert = true; sichern(); }));
+$('e-key').addEventListener('change', e => { cfg.key = e.target.value.trim(); geaendert = true; sichern(); });
+$('e-wach').addEventListener('change', e => { cfg.wach = e.target.checked; sichern(); wachHalten(); });
+$('vollbild').addEventListener('click', () => { const d = document.documentElement; const f = d.requestFullscreen || d.webkitRequestFullscreen; if (f) { try { const r = f.call(d); if (r && r.catch) r.catch(() => melde('Vollbild nicht möglich')); } catch (e) { melde('Vollbild nicht möglich'); } } });
+$('zahnrad').addEventListener('click', oeffnen);
+$('fertig').addEventListener('click', () => {
+  $('einst').classList.remove('offen');
+  diaNeu();
+  if (geaendert) { geaendert = false; aufbauen(); laden(); } else markiere();
+});
+
+// ---------- Start ----------
+aufbauen();
+diaNeu();
+wachHalten();
+if (!cfg.zuhause) oeffnen();
+laden();
+}
+</script>
+</body>
+</html>
