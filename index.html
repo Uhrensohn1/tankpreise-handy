@@ -226,16 +226,32 @@ function stuetz(pts, alle) {
 
 // ---------- Orte und Strecken ----------
 function kurz(a, fb) { a = a || {}; return a.city || a.town || a.village || a.municipality || a.suburb || fb; }
+// Ortssuche: zuerst OpenStreetMap-Nominatim, wenn das nicht antwortet Photon (ebenfalls OpenStreetMap)
+const PHOTON = 'https://photon.komoot.io/';
+const kurzName = (q, ort) => q.length <= 18 && q.indexOf(',') < 0 ? q.trim() : (ort || q.split(',')[0].trim());
+function photonText(pr) { return [pr.name, [pr.street, pr.housenumber].filter(Boolean).join(' '), [pr.postcode, pr.city || pr.town || pr.village].filter(Boolean).join(' '), pr.state].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(', '); }
 async function suchen(q) {
   const m = q.match(/^\s*(-?\d{1,2}[.,]\d+)\s*[,; ]\s*(-?\d{1,3}[.,]\d+)\s*$/);
   if (m) return [await punktName(+m[1].replace(',', '.'), +m[2].replace(',', '.'))];
-  const r = await holen(NOMI + 'search?format=jsonv2&addressdetails=1&limit=5&countrycodes=de&accept-language=de&q=' + encodeURIComponent(q));
-  return r.map(t => ({name: q.length <= 18 && q.indexOf(',') < 0 ? q.trim() : kurz(t.address, q.split(',')[0].trim()),
-    info: t.display_name, lat: +(+t.lat).toFixed(5), lng: +(+t.lon).toFixed(5)}));
+  let fehler = null;
+  try {
+    const r = await holen(NOMI + 'search?format=jsonv2&addressdetails=1&limit=5&countrycodes=de&accept-language=de&q=' + encodeURIComponent(q));
+    if (r && r.length) return r.map(t => ({name: kurzName(q, kurz(t.address, '')), info: t.display_name, lat: +(+t.lat).toFixed(5), lng: +(+t.lon).toFixed(5)}));
+  } catch (e) { fehler = e; }
+  try {
+    const r = await holen(PHOTON + 'api/?lang=de&limit=8&q=' + encodeURIComponent(q));
+    return (r.features || []).filter(f => (f.properties.countrycode || '').toUpperCase() === 'DE').slice(0, 5).map(f => {
+      const pr = f.properties;
+      return {name: kurzName(q, pr.city || pr.town || pr.village || pr.name), info: photonText(pr), lat: +f.geometry.coordinates[1].toFixed(5), lng: +f.geometry.coordinates[0].toFixed(5)};
+    });
+  } catch (e) { throw fehler || e; }
 }
 async function punktName(lat, lng) {
   let name = 'Punkt', info = '';
-  try { const r = await holen(NOMI + 'reverse?format=jsonv2&zoom=16&accept-language=de&lat=' + lat + '&lon=' + lng); name = kurz(r.address, name); info = r.display_name || ''; } catch (e) {}
+  try { const r = await holen(NOMI + 'reverse?format=jsonv2&zoom=16&accept-language=de&lat=' + lat + '&lon=' + lng); name = kurz(r.address, name); info = r.display_name || ''; }
+  catch (e) {
+    try { const f = (await holen(PHOTON + 'reverse?lang=de&lat=' + lat + '&lon=' + lng)).features[0].properties; name = f.city || f.town || f.village || f.name || name; info = photonText(f); } catch (e2) {}
+  }
   return {name, info, lat: +lat.toFixed(5), lng: +lng.toFixed(5)};
 }
 const schl = wege => wege.filter(Boolean).map(w => w.lat.toFixed(4) + ',' + w.lng.toFixed(4)).join('|');
@@ -255,11 +271,13 @@ async function strecke(wege) {
 }
 
 // ---------- Tankstellen ----------
-const key = () => (cfg.key || '').trim() || DEMO;
+// nur den eigentlichen Schlüssel nehmen, falls beim Einfügen etwas mitkopiert wurde
+const key = () => { const k = (cfg.key || '').trim(), m = k.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i); return m ? m[0] : (k || DEMO); };
+let ladeFehler = '';
 const umkreisCache = {};
 async function umkreis(lat, lng, rad) {
   const k = lat.toFixed(3) + ',' + lng.toFixed(3) + ',' + rad;
-  if (!umkreisCache[k]) umkreisCache[k] = holen(TK + 'list.php?type=all&sort=dist&lat=' + lat + '&lng=' + lng + '&rad=' + rad + '&apikey=' + key())
+  if (!umkreisCache[k]) umkreisCache[k] = holen(TK + 'list.php?type=all&sort=dist&lat=' + lat + '&lng=' + lng + '&rad=' + rad + '&apikey=' + encodeURIComponent(key()))
     .then(d => { if (!d.ok) throw new Error(d.message || 'Tankerkönig-Fehler'); return d.stations || []; })
     .catch(e => { delete umkreisCache[k]; throw e; });
   return umkreisCache[k];
@@ -288,12 +306,15 @@ async function tankstellenHeim(z) {
 let preise = {};
 async function preiseHolen(ids) {
   ids = ids.filter((v, i) => ids.indexOf(v) === i);
-  const neu = {};
+  const neu = {}; let fehler = null, gut = 0;
   for (let i = 0; i < ids.length; i += 10) {
-    const d = await holen(TK + 'prices.php?ids=' + ids.slice(i, i + 10).join(',') + '&apikey=' + key());
-    if (!d.ok) throw new Error(d.message || 'Tankerkönig-Fehler');
-    Object.assign(neu, d.prices);
+    try {
+      const d = await holen(TK + 'prices.php?ids=' + ids.slice(i, i + 10).join(',') + '&apikey=' + encodeURIComponent(key()));
+      if (!d.ok) throw new Error(d.message || 'Tankerkönig-Fehler');
+      Object.assign(neu, d.prices); gut++;
+    } catch (e) { fehler = fehler || e; }
   }
+  if (!gut && fehler) throw fehler;  // nur wenn gar nichts kam; sonst die Preise zeigen, die da sind
   preise = neu;
 }
 
@@ -352,9 +373,15 @@ function mitPreis(liste) {
 }
 const navi = s => 'https://www.google.com/maps/dir/?api=1&destination=' + s.lat + ',' + s.lng;
 function wo(s) { return s.km != null ? 'bei km ' + s.km : (s.dist != null ? s.dist.toFixed(1).replace('.', ',') + ' km entfernt' : ''); }
+function fehlerHinweis(m) {
+  return '<div class="hinweis">Preise nicht abrufbar.<p>Meldung: „' + esc(m) + '“.' +
+    (/key|apikey/i.test(m) ? ' Tankerkönig lehnt den Schlüssel ab. Bitte den Tankerkönig-Schlüssel in den Einstellungen prüfen. Leer lassen = Demo-Daten.' : ' Später mit dem Pfeil oben erneut versuchen.') +
+    '</p><button class="voll" data-act="einst">Einstellungen öffnen</button></div>';
+}
 function block(d) {
-  if (d.fehler) return '<div class="hinweis">' + esc(d.fehler) + '</div>';
+  if (d.fehler) return fehlerHinweis(d.fehler);
   if (!d.liste) return '<div class="hinweis">Lade …</div>';
+  if (ladeFehler && !Object.keys(preise).length) return fehlerHinweis(ladeFehler);
   const l = mitPreis(d.liste).slice(0, Math.max(+cfg.anzahl, 1));
   if (!l.length) return '<div class="hinweis">Gerade keine geöffnete Tankstelle mit ' + esc(SORTEN[cfg.sorte]) + '.</div>';
   const b = l[0];
@@ -362,7 +389,7 @@ function block(d) {
     '<a class="navi" style="display:inline-flex" href="' + esc(navi(b)) + '" target="_blank" rel="noopener">Navigation starten</a></div>' +
     '<ol class="liste">' + l.slice(1).map(s => '<li><span class="p">' + preisHtml(s.p) + '</span><span class="n"><div>' + esc(s.n) + ', ' + esc(s.o) + '</div><small>' + esc(wo(s)) + '</small></span><a class="navi" href="' + esc(navi(s)) + '" target="_blank" rel="noopener">Navi</a></li>').join('') + '</ol></div>';
 }
-function einrichten(text) { return '<div class="hinweis">' + esc(text) + '<p>In den Einstellungen auswählen, danach wird es gespeichert.</p><button class="voll" data-act="einst">Einstellungen öffnen</button></div>'; }
+function einrichten(text) { return '<div class="hinweis">' + esc(text) + '<p>Einmal in den Einstellungen dieser App eintragen: Ort ins Suchfeld, „Suchen“, dann den passenden Treffer antippen. Danach bleibt es auf diesem Handy gespeichert.</p><button class="voll" data-act="einst">Einstellungen öffnen</button></div>'; }
 function zeichne(id) {
   const el = $('s-' + id); if (!el) return;
   const d = daten[id] || {};
@@ -662,18 +689,20 @@ async function laden(nur) {
         if (id === 'heim') { if (cfg.zuhause) d.liste = await tankstellenHeim(cfg.zuhause); }
         else if (id === 'tour') { const t = cfg.touren[cfg.tour]; if (cfg.zuhause && t) { d.r = await strecke([cfg.zuhause, t]); d.liste = await tankstellenRoute(d.r); } }
         else { const p = cfg.personen[+id.slice(1)]; if (cfg.zuhause && p.arbeit) { d.r = await strecke([cfg.zuhause, p.ueber, p.arbeit]); d.liste = await tankstellenRoute(d.r); } }
-      } catch (e) { d.fehler = 'Konnte nicht geladen werden: ' + e.message; }
+      } catch (e) { d.fehler = e.message || 'keine Verbindung'; }
       if (d.liste) listen[id] = d.liste;
     }
     const ids = [].concat.apply([], Object.keys(daten).map(k => (daten[k].liste || []).map(s => s.id)));
     const w = wetterHolen();
     if (ids.length) await preiseHolen(ids);
     await w;
+    ladeFehler = '';
+    ziele.forEach(id => { if (daten[id] && daten[id].fehler) ladeFehler = daten[id].fehler; });
     const z = new Date();
-    $('stand').textContent = SORTEN[cfg.sorte] + ' · ' + (cfg.key ? '' : 'Demo · ') + 'Stand ' + String(z.getHours()).padStart(2, '0') + ':' + String(z.getMinutes()).padStart(2, '0');
+    $('stand').textContent = ladeFehler ? 'Fehler: ' + ladeFehler : SORTEN[cfg.sorte] + ' · ' + (cfg.key ? '' : 'Demo · ') + 'Stand ' + String(z.getHours()).padStart(2, '0') + ':' + String(z.getMinutes()).padStart(2, '0');
   } catch (e) {
-    $('stand').textContent = 'Fehler';
-    melde('Preise nicht abrufbar: ' + e.message);
+    ladeFehler = e.message || 'keine Verbindung';
+    $('stand').textContent = 'Fehler: ' + ladeFehler;
   }
   laeuft = false;
   seiten.forEach(s => zeichne(s.id));
