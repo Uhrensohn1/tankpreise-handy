@@ -45,6 +45,7 @@ svg.verlauf{display:block;width:100%;overflow:visible}
 .mic.an{background:var(--ink);color:var(--bg)}
 .datum{margin-top:8px;font-size:14px;color:var(--mute)}
 .datum input{flex:0 1 200px}
+.datum input.zeit{flex:0 1 120px}
 .todos{list-style:none;margin:12px 0 0;padding:0}
 .todos li{display:flex;align-items:center;gap:12px;border-top:1px solid #555;padding:6px 0;font-size:19px}
 .todos .tx{flex:1;overflow-wrap:anywhere}
@@ -59,6 +60,8 @@ svg.verlauf{display:block;width:100%;overflow:visible}
 .zt{font-size:21px;line-height:1.3;overflow-wrap:anywhere;flex:1}
 .zf{display:flex;justify-content:space-between;align-items:center;color:var(--mute);font-size:15px}
 .zettel.faellig .zf span{color:var(--ink);font-weight:700}
+.zf .glocke{margin-left:auto;margin-right:6px;display:flex}
+.zf .glocke svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 #reiter{display:flex;gap:6px;padding:8px 10px;overflow-x:auto;border-bottom:1px solid #444;scrollbar-width:none}
 #reiter::-webkit-scrollbar{display:none}
 #reiter button{flex:none;border-width:1px;border-color:#555;border-radius:22px;padding:4px 14px;min-height:38px;font-size:15px}
@@ -158,6 +161,13 @@ sup{font-size:.5em;vertical-align:top;position:relative;top:.12em;letter-spacing
   <label class="schalter"><input type="checkbox" id="e-wach"> Bildschirm anlassen (für die Wand)</label>
   <button id="vollbild">Vollbild</button>
 
+  <h3>Erinnerungen per Push (optional)</h3>
+  <p class="leise">Zettel der Pinnwand mit Datum kommen als Push-Nachricht aufs Handy, zur eingestellten Uhrzeit, ohne Uhrzeit um 8 Uhr.
+    Dafür die App <b>ntfy</b> (Play Store) installieren und dort das Thema unten abonnieren, auf jedem Handy, das die Nachricht bekommen soll.
+    Wer den Namen des Themas kennt, kann die Nachrichten mitlesen, deshalb einen schwer erratbaren Namen nehmen.</p>
+  <label for="e-ntfy">ntfy-Thema</label><div class="reihe"><input id="e-ntfy" autocomplete="off" spellcheck="false" placeholder="leer = aus"><button id="e-ntfyneu">Neues Thema</button></div>
+  <p><button id="e-ntfytest">Test-Nachricht senden</button> <span class="leise" id="e-ntfyinfo"></span></p>
+
   <h3>Notizen und Einstellungen teilen (optional)</h3>
   <p class="leise">Damit To-Do, Einkaufsliste, Pinnwand und Einstellungen auf mehreren Handys gleich sind. Einmalig: auf GitHub ein <b>privates</b> Repository anlegen (z. B. „notizen“) und einen
     <b>Fine-grained Token</b> erstellen, der nur für dieses Repository gilt, mit der Berechtigung <b>Contents: Read and write</b>. Beides auf jedem Handy eintragen.
@@ -201,7 +211,7 @@ cfg.personen.forEach(p => { if (p.hin == null) p.hin = cfg.hin || 7; if (p.rueck
 // Diese Einstellungen gelten für alle Handys und werden mit den Notizen abgeglichen.
 // Nur auf diesem Gerät bleiben: automatisches Blättern, Bildschirm anlassen, gewählte Tour,
 // Diagramm-Ansicht und die Zugangsdaten zum Teilen.
-const GETEILT = ['key', 'sorte', 'zuhause', 'personen', 'anzahl', 'korridor', 'radius', 'touren'];
+const GETEILT = ['key', 'sorte', 'zuhause', 'personen', 'anzahl', 'korridor', 'radius', 'touren', 'ntfy'];
 const geteilt = c => { const o = {}; GETEILT.forEach(k => { o[k] = c[k]; }); return o; };
 if (cfg.einstU == null) cfg.einstU = cfg.zuhause ? 1 : 0;  // schon eingerichtet, aber noch nie abgeglichen
 let letzteEinst = JSON.stringify(geteilt(cfg));
@@ -340,7 +350,7 @@ async function preiseHolen(ids) {
   preise = neu;
 }
 
-const VERSION = '2026-12-18 a';
+const VERSION = '2026-12-18 b';
 // Ausweichweg: Preise aus list.php (enthält bei type=all die Preise) statt aus prices.php
 async function preiseAusListen(ursache) {
   const kreise = [];
@@ -486,6 +496,7 @@ $('seiten').addEventListener('click', e => {
   else if (b.dataset.act === 'haken') { liste(b.dataset.ziel).forEach(x => { if (x.id === b.dataset.id) { x.done = !x.done; x.u = Date.now(); } }); notizenGeaendert(b.dataset.ziel); }
   else if (b.dataset.act === 'weg') {
     tomb[b.dataset.id] = Date.now();
+    if (b.dataset.ziel === 'pinn' && pinns.some(x => x.id === b.dataset.id && x.n > Date.now())) melde('Die Push-Nachricht ist schon bei ntfy eingeplant und kommt trotzdem.');
     if (b.dataset.ziel === 'pinn') pinns = pinns.filter(x => x.id !== b.dataset.id); else setzeListe(b.dataset.ziel, liste(b.dataset.ziel).filter(x => x.id !== b.dataset.id));
     notizenGeaendert(b.dataset.ziel);
   }
@@ -680,7 +691,8 @@ function notizSeite(el, id) {
     el.innerHTML = '<div class="eingabe"><input id="in-' + id + '" placeholder="' + (pinn ? 'Neue Erinnerung' : eink ? 'Was fehlt?' : 'Neue Aufgabe') + '" maxlength="200" enterkeyhint="done" autocomplete="off">' +
       (SR ? '<button class="mic" data-act="mic" data-ziel="' + id + '" aria-label="Spracheingabe" aria-pressed="false">' + MIC + '</button>' : '') +
       '<button class="voll" data-act="add" data-ziel="' + id + '">' + (pinn ? 'Anheften' : 'Dazu') + '</button></div>' +
-      (pinn ? '<div class="reihe datum"><label for="dt-pinn">Erinnern am (optional)</label><input type="date" id="dt-pinn"></div>' : '') +
+      (pinn ? '<div class="reihe datum"><label for="dt-pinn">Erinnern am (optional)</label><input type="date" id="dt-pinn"><label for="zt-pinn">um</label><input type="time" id="zt-pinn" class="zeit"></div>' +
+      '<p class="leise push"></p>' : '') +
       '<p class="leise">' + (SR ? 'Mikrofon antippen und sprechen, der Eintrag wird direkt gespeichert.' : 'Zum Sprechen die Mikrofon-Taste der Tastatur benutzen.') +
       (eink ? ' Mehrere Sachen auf einmal: mit Komma oder „und“ trennen, z. B. „Milch, Brot und Eier“.' : '') + '</p>' +
       '<p class="leise sync"></p><div class="ls"></div>';
@@ -688,6 +700,7 @@ function notizSeite(el, id) {
     el.querySelector('input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); hinzu(id); } });
   }
   el.querySelector('.ls').innerHTML = pinn ? pinnHtml() : todoHtml(id);
+  if (pinn) el.querySelector('.push').textContent = pushThema() ? 'Mit Datum: Push-Nachricht über ntfy (Thema „' + pushThema() + '“) zur Uhrzeit, ohne Uhrzeit um 8 Uhr.' : 'Push-Nachrichten zur Erinnerung: Einstellungen → Erinnerungen per Push.';
   el.querySelector('.sync').textContent = !teilAktiv() ? 'Nur auf diesem Gerät gespeichert. Teilen mit anderen Handys: Einstellungen → Notizen und Einstellungen teilen.' :
     sync.fehler ? 'Abgleich fehlgeschlagen: ' + sync.fehler + ' (wird erneut versucht)' :
     'Geteilt über GitHub' + (sync.stand ? ', abgeglichen ' + sync.stand + ' Uhr' : ', wird abgeglichen …');
@@ -705,7 +718,13 @@ function hinzu(id, text) {
       else einkauf.unshift({id: neueId(), text: t, done: false, t: jetzt, u: jetzt});
     });
   }
-  else { const dt = $('dt-pinn'); pinns.unshift({id: neueId(), text, datum: dt ? dt.value : '', t: jetzt, u: jetzt}); if (dt) dt.value = ''; }
+  else {
+    const dt = $('dt-pinn'), zt = $('zt-pinn');
+    let datum = dt ? dt.value : '', zeit = zt ? zt.value : '';
+    if (zeit && !datum) { const h = new Date(), heute = h.getFullYear() + '-' + zwei(h.getMonth() + 1) + '-' + zwei(h.getDate()); datum = heute; if (faelligAm({datum, zeit}) < jetzt) { h.setDate(h.getDate() + 1); datum = h.getFullYear() + '-' + zwei(h.getMonth() + 1) + '-' + zwei(h.getDate()); } }  // nur Uhrzeit: heute, sonst morgen
+    pinns.unshift({id: neueId(), text, datum, zeit, t: jetzt, u: jetzt});
+    if (dt) dt.value = ''; if (zt) zt.value = '';
+  }
   if (inp) inp.value = '';
   notizenGeaendert(id);
 }
@@ -719,22 +738,61 @@ function todoHtml(id) {
   return (offen.length ? '<ul class="todos">' + offen.map(zeile).join('') + '</ul>' : '<p class="hinweis">' + (eink ? 'Die Einkaufsliste ist leer.' : 'Nichts offen.') + '</p>') +
     (erl.length ? '<p class="zw">' + (eink ? 'Gekauft' : 'Erledigt') + '</p><ul class="todos">' + erl.map(zeile).join('') + '</ul><p><button data-act="aufraeumen" data-ziel="' + id + '">' + (eink ? 'Gekaufte' : 'Erledigte') + ' löschen (' + erl.length + ')</button></p>' : '');
 }
-function tagInfo(ds) {
+// Zeitpunkt der Erinnerung: Datum und Uhrzeit; nur Datum = 8 Uhr morgens
+function faelligAm(x) {
+  if (!x.datum) return 0;
+  const t = x.datum.split('-').map(Number), z = (x.zeit || '08:00').split(':').map(Number);
+  return new Date(t[0], t[1] - 1, t[2], z[0], z[1]).getTime();
+}
+function tagInfo(ds, zeit) {
+  const i = tagInfo0(ds);
+  if (zeit && i.text) { i.text += ' ' + zeit + ' Uhr'; if (!i.vorbei && faelligAm({datum: ds, zeit}) <= Date.now()) i.faellig = true; else if (i.heute) i.faellig = faelligAm({datum: ds, zeit}) - Date.now() < 3 * 3600e3; }
+  return i;
+}
+function tagInfo0(ds) {
   if (!ds) return {text: '', faellig: false};
   const t = ds.split('-').map(Number), dt = new Date(t[0], t[1] - 1, t[2]), h = new Date(); h.setHours(0, 0, 0, 0);
   const diff = Math.round((dt - h) / 864e5), kurz = TAGE[dt.getDay()] + ' ' + t[2] + '.' + t[1] + '.';
-  if (diff < 0) return {text: 'Überfällig seit ' + kurz, faellig: true};
-  if (diff === 0) return {text: 'Heute', faellig: true};
+  if (diff < 0) return {text: 'Überfällig seit ' + kurz, faellig: true, vorbei: true};
+  if (diff === 0) return {text: 'Heute', faellig: true, heute: true};
   if (diff === 1) return {text: 'Morgen', faellig: false};
   return {text: kurz, faellig: false};
 }
 function pinnHtml() {
   if (!pinns.length) return '<p class="hinweis">Noch nichts angeheftet.</p>';
-  const l = pinns.slice().sort((a, b) => (a.datum ? 0 : 1) - (b.datum ? 0 : 1) || (a.datum < b.datum ? -1 : a.datum > b.datum ? 1 : 0) || b.t - a.t);
-  return '<div class="zettel-raster">' + l.map(x => { const i = tagInfo(x.datum);
+  const l = pinns.slice().sort((a, b) => (a.datum ? 0 : 1) - (b.datum ? 0 : 1) || faelligAm(a) - faelligAm(b) || b.t - a.t);
+  return '<div class="zettel-raster">' + l.map(x => { const i = tagInfo(x.datum, x.zeit);
     return '<div class="zettel' + (i.faellig ? ' faellig' : '') + '"><div class="zt">' + esc(x.text) + '</div><div class="zf"><span>' + esc(i.text) + '</span>' +
+      (x.n ? '<span class="glocke" title="Push-Erinnerung eingeplant" role="img" aria-label="Push-Erinnerung eingeplant"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/></svg></span>' : '') +
       '<button class="x" data-act="weg" data-ziel="pinn" data-id="' + esc(x.id) + '" aria-label="Zettel entfernen">×</button></div></div>'; }).join('') + '</div>';
 }
+// ---------- Erinnerungen per Push über ntfy ----------
+// ntfy.sh liefert eine Nachricht zu einem festen Zeitpunkt aus, höchstens 3 Tage im Voraus.
+// Weiter entfernte Zettel plant das nächste Öffnen der App (auf irgendeinem Handy) ein.
+// Am Zettel steht n = eingeplanter Zeitpunkt, damit das andere Handy ihn nicht doppelt schickt.
+const pushThema = () => (cfg.ntfy || '').trim().replace(/^https?:\/\/ntfy\.sh\//, '');
+async function ntfySenden(nachricht) {
+  const body = JSON.stringify(Object.assign({topic: pushThema()}, nachricht));
+  try { const r = await fetch('https://ntfy.sh/', {method: 'POST', body}); if (!r.ok) throw new Error('ntfy ' + r.status); }
+  catch (e) { if (e.message && e.message.indexOf('ntfy ') === 0) throw e; await fetch('https://ntfy.sh/', {method: 'POST', body, mode: 'no-cors'}); }
+}
+let planeLaeuft = false;
+async function erinnerungenPlanen() {
+  if (!pushThema() || planeLaeuft) return;
+  planeLaeuft = true;
+  const jetzt = Date.now(), weg = [];
+  pinns.forEach(x => { const f = faelligAm(x); if (f && !x.n && f > jetzt + 15e3 && f < jetzt + 3 * 864e5 - 10 * 6e4) weg.push(x); });
+  let geaendert = false;
+  for (const x of weg) {
+    try {
+      await ntfySenden({title: 'Pinnwand', message: x.text, delay: String(Math.round(faelligAm(x) / 1000)), tags: ['pushpin'], priority: 4, click: location.href.split('#')[0]});
+      x.n = faelligAm(x); x.u = Date.now(); geaendert = true;
+    } catch (e) { melde('Push-Erinnerung nicht eingeplant: ' + (e.message || 'keine Verbindung')); break; }
+  }
+  planeLaeuft = false;
+  if (geaendert) notizenGeaendert('pinn');
+}
+
 // ---------- Notizen teilen über ein privates GitHub-Repository (optional) ----------
 // Datei notizen.json: {todos, einkauf, pinns, tote, einst}. Jeder Eintrag hat t (angelegt) und u (zuletzt geändert),
 // "tote" merkt sich gelöschte Einträge, damit sie nicht vom anderen Handy zurückkommen.
@@ -777,7 +835,7 @@ function einstUebernehmen(fe) {
   aufbauen(); laden();
 }
 async function teilen() {
-  if (!teilAktiv()) return;
+  if (!teilAktiv()) { erinnerungenPlanen(); return; }
   if (sync.laeuft) { sync.wieder = true; return; }
   sync.laeuft = true;
   try {
@@ -808,6 +866,7 @@ async function teilen() {
   } catch (e) { sync.fehler = e.message || 'keine Verbindung'; }
   sync.laeuft = false;
   zeichne('todo'); zeichne('einkauf'); zeichne('pinn');
+  erinnerungenPlanen();
   if (sync.wieder) { sync.wieder = false; teilen(); }
 }
 setInterval(() => { if (!document.hidden) teilen(); }, 60 * 1000);
@@ -907,7 +966,7 @@ function oeffnen() { fuellen(); $('einst').classList.add('offen'); $('einst').sc
 let geaendert = false;
 function fuellen() {
   $('e-sorte').value = cfg.sorte; $('e-anzahl').value = String(cfg.anzahl); $('e-korridor').value = String(cfg.korridor);
-  $('e-radius').value = String(cfg.radius); $('e-dia').value = String(cfg.dia); $('e-wach').checked = !!cfg.wach; $('e-einstteilen').checked = cfg.einstTeilen !== false; $('e-key').value = cfg.key || ''; $('e-repo').value = cfg.ghRepo || ''; $('e-token').value = cfg.ghToken || '';
+  $('e-radius').value = String(cfg.radius); $('e-dia').value = String(cfg.dia); $('e-wach').checked = !!cfg.wach; $('e-einstteilen').checked = cfg.einstTeilen !== false; $('e-ntfy').value = cfg.ntfy || ''; $('e-key').value = cfg.key || ''; $('e-repo').value = cfg.ghRepo || ''; $('e-token').value = cfg.ghToken || '';
   [0, 1].forEach(i => { $('e-hin' + i).value = String(cfg.personen[i].hin); $('e-rueck' + i).value = String(cfg.personen[i].rueck); });
   $('e-name0').value = cfg.personen[0].name; $('e-name1').value = cfg.personen[1].name;
   picker($('p-zuhause'), cfg.zuhause, o => { cfg.zuhause = o; aenderung(); }, 'Ort, Adresse oder Koordinaten');
@@ -929,6 +988,18 @@ $('e-sync').addEventListener('click', async () => {
   $('e-syncinfo').textContent = 'Gleiche ab …';
   await teilen();
   $('e-syncinfo').textContent = sync.fehler ? 'Fehler: ' + sync.fehler : 'Klappt, abgeglichen ' + sync.stand + ' Uhr.';
+});
+$('e-ntfy').addEventListener('change', e => { cfg.ntfy = e.target.value.trim(); sichern(); zeichne('pinn'); erinnerungenPlanen(); });
+$('e-ntfyneu').addEventListener('click', () => {
+  const a = new Uint8Array(8); crypto.getRandomValues(a);
+  cfg.ntfy = 'erinnerung-' + [].map.call(a, b => zwei(b.toString(16))).join(''); $('e-ntfy').value = cfg.ntfy; sichern(); zeichne('pinn');
+  $('e-ntfyinfo').textContent = 'In der ntfy-App dieses Thema abonnieren.';
+});
+$('e-ntfytest').addEventListener('click', async () => {
+  if (!pushThema()) { $('e-ntfyinfo').textContent = 'Erst ein Thema eintragen.'; return; }
+  $('e-ntfyinfo').textContent = 'Sende …';
+  try { await ntfySenden({title: 'Test', message: 'Push-Erinnerungen der Pinnwand kommen an.', tags: ['pushpin']}); $('e-ntfyinfo').textContent = 'Gesendet. Kommt sie in der ntfy-App an?'; }
+  catch (e) { $('e-ntfyinfo').textContent = 'Fehler: ' + (e.message || 'keine Verbindung'); }
 });
 $('e-einstteilen').addEventListener('change', e => { cfg.einstTeilen = e.target.checked; sichern(); if (e.target.checked) teilen(); });
 $('e-wach').addEventListener('change', e => { cfg.wach = e.target.checked; sichern(); wachHalten(); });

@@ -37,6 +37,11 @@ Oben die **Bereiche**, darunter deren **Seiten** (antippen oder wischen):
     abhaken und mit „Gekaufte löschen“ aufräumen. Wird wie To-Do beim Blättern übersprungen.
   - **Pinnwand:** Erinnerungen als Zettel, optional mit Datum. Fällige Zettel („Heute“,
     „Überfällig“) sind dick umrandet.
+    Zettel können auch eine **Uhrzeit** bekommen. Mit einem ntfy-Thema (Einstellungen →
+    Erinnerungen per Push) kommt dann eine **Push-Nachricht** in der ntfy-App, zur Uhrzeit oder,
+    ohne Uhrzeit, um 8 Uhr. ntfy plant höchstens 3 Tage im Voraus; spätere Zettel plant die App
+    ein, sobald sie in diesem Zeitraum auf einem der Handys offen ist. Eine eingeplante Nachricht
+    kommt auch, wenn der Zettel vorher gelöscht wird.
   - Ohne Einrichtung bleiben Notizen **nur auf diesem Gerät**. Zum Teilen siehe unten.
 
 Preise und Wetter aktualisieren sich alle 10 Minuten, oder über den Pfeil oben.
