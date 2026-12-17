@@ -29,9 +29,28 @@ Oben die **Bereiche**, darunter deren **Seiten** (antippen oder wischen):
   - **To-Do:** Aufgaben eintippen oder per **Mikrofon** einsprechen, abhaken, löschen.
   - **Pinnwand:** Erinnerungen als Zettel, optional mit Datum. Fällige Zettel („Heute“,
     „Überfällig“) sind dick umrandet.
-  - Notizen bleiben **nur auf diesem Gerät** gespeichert.
+  - Ohne Einrichtung bleiben Notizen **nur auf diesem Gerät**. Zum Teilen siehe unten.
 
 Preise und Wetter aktualisieren sich alle 10 Minuten, oder über den Pfeil oben.
+
+## Notizen zwischen Handys teilen (optional)
+To-Do und Pinnwand werden dann in einer Datei `notizen.json` in einem **privaten**
+GitHub-Repository gespeichert. Abgeglichen wird nach jeder Änderung und jede Minute.
+Gleichzeitige Änderungen auf zwei Handys werden zusammengeführt, Gelöschtes bleibt gelöscht.
+
+Einmalig einrichten:
+1. Auf GitHub ein neues **privates** Repository anlegen, z. B. `notizen` (leer lassen).
+2. GitHub → Profilbild → **Settings** → **Developer settings** → **Personal access tokens** →
+   **Fine-grained tokens** → **Generate new token**:
+   - Name: z. B. „Tankpreise-Handy“, Ablaufdatum nach Wunsch,
+   - **Repository access:** *Only select repositories* → nur `notizen`,
+   - **Permissions → Repository permissions → Contents:** *Read and write*,
+   - erstellen und den Token (`github_pat_…`) kopieren.
+3. In der App: Einstellungen → **Notizen teilen** → Repository (`benutzername/notizen`) und
+   Token eintragen → **Jetzt abgleichen**. Auf jedem Handy, das mitmachen soll.
+
+Der Token liegt danach auf dem Handy und gilt nur für dieses eine Repository.
+Läuft er ab, steht in den Notizen „Abgleich fehlgeschlagen“, dann einen neuen eintragen.
 
 ## Als Bildschirm an der Wand
 In den Einstellungen: **Seiten automatisch wechseln**. Es geht durch alle Seiten eines Bereichs,

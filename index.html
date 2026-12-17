@@ -155,6 +155,14 @@ sup{font-size:.5em;vertical-align:top;position:relative;top:.12em;letter-spacing
   <label class="schalter"><input type="checkbox" id="e-wach"> Bildschirm anlassen (für die Wand)</label>
   <button id="vollbild">Vollbild</button>
 
+  <h3>Notizen teilen (optional)</h3>
+  <p class="leise">Damit To-Do und Pinnwand auf mehreren Handys gleich sind. Einmalig: auf GitHub ein <b>privates</b> Repository anlegen (z. B. „notizen“) und einen
+    <b>Fine-grained Token</b> erstellen, der nur für dieses Repository gilt, mit der Berechtigung <b>Contents: Read and write</b>. Beides auf jedem Handy eintragen.
+    Der Token liegt danach auf dem Handy, wer das Handy entsperrt in der Hand hat, könnte ihn auslesen.</p>
+  <label for="e-repo">Repository</label><input id="e-repo" autocomplete="off" spellcheck="false" placeholder="benutzername/notizen">
+  <label for="e-token">Token</label><input id="e-token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…">
+  <p><button id="e-sync">Jetzt abgleichen</button> <span class="leise" id="e-syncinfo"></span></p>
+
   <h3>Tankerkönig-Schlüssel</h3>
   <label for="e-key">Aus der E-Mail von Tankerkönig. Ohne Schlüssel laufen Demo-Daten.</label>
   <input id="e-key" autocomplete="off" spellcheck="false" placeholder="12345678-abcd-…">
@@ -382,13 +390,13 @@ $('seiten').addEventListener('click', e => {
   else if (b.dataset.tour != null) { cfg.tour = +b.dataset.tour; sichern(); laden(['tour']); }
   else if (b.dataset.act === 'add') hinzu(b.dataset.ziel);
   else if (b.dataset.act === 'mic') sprechen(b.dataset.ziel, b);
-  else if (b.dataset.act === 'haken') { todos.forEach(x => { if (x.id === b.dataset.id) x.done = !x.done; }); schreib('tp-todo', todos); zeichne('todo'); }
+  else if (b.dataset.act === 'haken') { todos.forEach(x => { if (x.id === b.dataset.id) { x.done = !x.done; x.u = Date.now(); } }); notizenGeaendert('todo'); }
   else if (b.dataset.act === 'weg') {
-    if (b.dataset.ziel === 'todo') { todos = todos.filter(x => x.id !== b.dataset.id); schreib('tp-todo', todos); }
-    else { pinns = pinns.filter(x => x.id !== b.dataset.id); schreib('tp-pinn', pinns); }
-    zeichne(b.dataset.ziel);
+    tomb[b.dataset.id] = Date.now();
+    if (b.dataset.ziel === 'todo') todos = todos.filter(x => x.id !== b.dataset.id); else pinns = pinns.filter(x => x.id !== b.dataset.id);
+    notizenGeaendert(b.dataset.ziel);
   }
-  else if (b.dataset.act === 'aufraeumen') { todos = todos.filter(x => !x.done); schreib('tp-todo', todos); zeichne('todo'); }
+  else if (b.dataset.act === 'aufraeumen') { todos.forEach(x => { if (x.done) tomb[x.id] = Date.now(); }); todos = todos.filter(x => !x.done); notizenGeaendert('todo'); }
 });
 
 // Ortsauswahl: suchen, Treffer antippen, gespeichert
@@ -522,19 +530,23 @@ function notizSeite(el, id) {
       (SR ? '<button class="mic" data-act="mic" data-ziel="' + id + '" aria-label="Spracheingabe" aria-pressed="false">' + MIC + '</button>' : '') +
       '<button class="voll" data-act="add" data-ziel="' + id + '">' + (todo ? 'Dazu' : 'Anheften') + '</button></div>' +
       (todo ? '' : '<div class="reihe datum"><label for="dt-pinn">Erinnern am (optional)</label><input type="date" id="dt-pinn"></div>') +
-      '<p class="leise">' + (SR ? 'Mikrofon antippen und sprechen, der Eintrag wird direkt gespeichert. ' : 'Zum Sprechen die Mikrofon-Taste der Tastatur benutzen. ') + 'Nur auf diesem Gerät gespeichert.</p>' +
-      '<div class="ls"></div>';
+      '<p class="leise">' + (SR ? 'Mikrofon antippen und sprechen, der Eintrag wird direkt gespeichert.' : 'Zum Sprechen die Mikrofon-Taste der Tastatur benutzen.') + '</p>' +
+      '<p class="leise sync"></p><div class="ls"></div>';
     el.dataset.fertig = '1';
     el.querySelector('input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); hinzu(id); } });
   }
   el.querySelector('.ls').innerHTML = todo ? todoHtml() : pinnHtml();
+  el.querySelector('.sync').textContent = !teilAktiv() ? 'Nur auf diesem Gerät gespeichert. Teilen mit anderen Handys: Einstellungen → Notizen teilen.' :
+    sync.fehler ? 'Abgleich fehlgeschlagen: ' + sync.fehler + ' (wird erneut versucht)' :
+    'Geteilt über GitHub' + (sync.stand ? ', abgeglichen ' + sync.stand + ' Uhr' : ', wird abgeglichen …');
 }
 function hinzu(id, text) {
   const inp = $('in-' + id); text = (text != null ? text : inp ? inp.value : '').trim(); if (!text) return;
-  if (id === 'todo') { todos.unshift({id: neueId(), text, done: false, t: Date.now()}); schreib('tp-todo', todos); }
-  else { const dt = $('dt-pinn'); pinns.unshift({id: neueId(), text, datum: dt ? dt.value : '', t: Date.now()}); schreib('tp-pinn', pinns); if (dt) dt.value = ''; }
+  const jetzt = Date.now();
+  if (id === 'todo') todos.unshift({id: neueId(), text, done: false, t: jetzt, u: jetzt});
+  else { const dt = $('dt-pinn'); pinns.unshift({id: neueId(), text, datum: dt ? dt.value : '', t: jetzt, u: jetzt}); if (dt) dt.value = ''; }
   if (inp) inp.value = '';
-  zeichne(id);
+  notizenGeaendert(id);
 }
 function todoHtml() {
   const zeile = x => '<li class="' + (x.done ? 'erl' : '') + '"><button class="hak" data-act="haken" data-id="' + esc(x.id) + '" aria-label="' + (x.done ? 'Wieder öffnen' : 'Erledigt') + '" aria-pressed="' + !!x.done + '">' + (x.done ? HAKEN : '') + '</button>' +
@@ -559,6 +571,67 @@ function pinnHtml() {
     return '<div class="zettel' + (i.faellig ? ' faellig' : '') + '"><div class="zt">' + esc(x.text) + '</div><div class="zf"><span>' + esc(i.text) + '</span>' +
       '<button class="x" data-act="weg" data-ziel="pinn" data-id="' + esc(x.id) + '" aria-label="Zettel entfernen">×</button></div></div>'; }).join('') + '</div>';
 }
+// ---------- Notizen teilen über ein privates GitHub-Repository (optional) ----------
+// Datei notizen.json: {todos, pinns, tote}. Jeder Eintrag hat t (angelegt) und u (zuletzt geändert),
+// "tote" merkt sich gelöschte Einträge, damit sie nicht vom anderen Handy zurückkommen.
+let tomb = lies('tp-tomb', {});
+todos.concat(pinns).forEach(x => { if (!x.u) x.u = x.t; });
+const sync = {stand: '', fehler: '', laeuft: false, wieder: false};
+const teilAktiv = () => !!((cfg.ghRepo || '').trim() && (cfg.ghToken || '').trim());
+function notizenGeaendert(id) {
+  schreib('tp-todo', todos); schreib('tp-pinn', pinns); schreib('tp-tomb', tomb);
+  zeichne(id);
+  clearTimeout(sync.bald); sync.bald = setTimeout(teilen, 800);
+}
+function b64dec(b) { const bin = atob(b.replace(/\s/g, '')), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new TextDecoder().decode(a); }
+function b64enc(t) { const a = new TextEncoder().encode(t); let bin = ''; for (let i = 0; i < a.length; i++) bin += String.fromCharCode(a[i]); return btoa(bin); }
+function repoPfad() { return (cfg.ghRepo || '').trim().replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '').replace(/\/+$/, ''); }
+async function gh(methode, body) {
+  const h = {Authorization: 'Bearer ' + cfg.ghToken.trim(), Accept: 'application/vnd.github+json'};
+  if (body) h['Content-Type'] = 'application/json';
+  const r = await fetch('https://api.github.com/repos/' + repoPfad() + '/contents/notizen.json', {method: methode, cache: 'no-store', headers: h, body: body ? JSON.stringify(body) : undefined});
+  if (r.status === 404 && methode === 'GET') return null;  // Datei gibt es noch nicht
+  if (!r.ok) {
+    const e = new Error(r.status === 401 ? 'Token ungültig oder abgelaufen' : r.status === 403 ? 'Token darf nicht schreiben (Contents: Read and write?)' :
+      r.status === 404 ? 'Repository nicht gefunden oder Token hat keinen Zugriff' : 'GitHub-Fehler ' + r.status);
+    e.status = r.status; throw e;
+  }
+  return r.json();
+}
+function mische(lok, fern, tote) {
+  const m = {};
+  lok.concat(fern || []).forEach(x => { if (!x || !x.id) return; const a = m[x.id]; if (!a || (x.u || x.t) > (a.u || a.t)) m[x.id] = x; });
+  return Object.keys(m).map(k => m[k]).filter(x => !(tote[x.id] >= (x.u || x.t))).sort((a, b) => b.t - a.t);
+}
+async function teilen() {
+  if (!teilAktiv()) return;
+  if (sync.laeuft) { sync.wieder = true; return; }
+  sync.laeuft = true;
+  try {
+    for (let versuch = 0; ; versuch++) {
+      const f = await gh('GET');
+      const fern = Object.assign({todos: [], pinns: [], tote: {}}, f && f.content ? JSON.parse(b64dec(f.content)) : {});
+      const tote = Object.assign({}, fern.tote);
+      Object.keys(tomb).forEach(k => { tote[k] = Math.max(tote[k] || 0, tomb[k]); });
+      const grenze = Date.now() - 60 * 864e5;  // Gelöschtes nach 60 Tagen vergessen
+      Object.keys(tote).forEach(k => { if (tote[k] < grenze) delete tote[k]; });
+      const neu = {todos: mische(todos, fern.todos, tote), pinns: mische(pinns, fern.pinns, tote), tote};
+      todos = neu.todos; pinns = neu.pinns; tomb = tote;
+      schreib('tp-todo', todos); schreib('tp-pinn', pinns); schreib('tp-tomb', tomb);
+      const text = JSON.stringify(neu, null, 1);
+      if (f && text === JSON.stringify(fern, null, 1)) break;  // nichts Neues
+      try { await gh('PUT', {message: 'Notizen aktualisiert', content: b64enc(text + '\n'), sha: f ? f.sha : undefined}); break; }
+      catch (e) { if ((e.status === 409 || e.status === 422) && versuch < 3) continue; throw e; }  // anderes Handy war schneller
+    }
+    const z = new Date(); sync.stand = zwei(z.getHours()) + ':' + zwei(z.getMinutes()); sync.fehler = '';
+  } catch (e) { sync.fehler = e.message || 'keine Verbindung'; }
+  sync.laeuft = false;
+  zeichne('todo'); zeichne('pinn');
+  if (sync.wieder) { sync.wieder = false; teilen(); }
+}
+setInterval(() => { if (!document.hidden) teilen(); }, 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) teilen(); });
+
 let rec = null;
 function sprechen(id, btn) {
   if (rec) { rec.stop(); return; }
@@ -636,7 +709,7 @@ function oeffnen() { fuellen(); $('einst').classList.add('offen'); $('einst').sc
 let geaendert = false;
 function fuellen() {
   $('e-sorte').value = cfg.sorte; $('e-anzahl').value = String(cfg.anzahl); $('e-korridor').value = String(cfg.korridor);
-  $('e-radius').value = String(cfg.radius); $('e-dia').value = String(cfg.dia); $('e-hin').value = String(cfg.hin); $('e-rueck').value = String(cfg.rueck); $('e-wach').checked = !!cfg.wach; $('e-key').value = cfg.key || '';
+  $('e-radius').value = String(cfg.radius); $('e-dia').value = String(cfg.dia); $('e-hin').value = String(cfg.hin); $('e-rueck').value = String(cfg.rueck); $('e-wach').checked = !!cfg.wach; $('e-key').value = cfg.key || ''; $('e-repo').value = cfg.ghRepo || ''; $('e-token').value = cfg.ghToken || '';
   $('e-name0').value = cfg.personen[0].name; $('e-name1').value = cfg.personen[1].name;
   picker($('p-zuhause'), cfg.zuhause, o => { cfg.zuhause = o; aenderung(); }, 'Ort, Adresse oder Koordinaten');
   [0, 1].forEach(i => {
@@ -649,6 +722,15 @@ function aenderung() { geaendert = true; sichern(); fuellen(); melde('Gespeicher
   $(id).addEventListener('change', e => { cfg[k] = k === 'sorte' ? e.target.value : +e.target.value; geaendert = true; sichern(); }));
 ['e-name0', 'e-name1'].forEach((id, i) => $(id).addEventListener('change', e => { cfg.personen[i].name = e.target.value.trim() || 'Person ' + (i + 1); geaendert = true; sichern(); }));
 $('e-key').addEventListener('change', e => { cfg.key = e.target.value.trim(); geaendert = true; sichern(); });
+$('e-repo').addEventListener('change', e => { cfg.ghRepo = e.target.value.trim(); sichern(); });
+$('e-token').addEventListener('change', e => { cfg.ghToken = e.target.value.trim(); sichern(); });
+$('e-sync').addEventListener('click', async () => {
+  cfg.ghRepo = $('e-repo').value.trim(); cfg.ghToken = $('e-token').value.trim(); sichern();
+  if (!teilAktiv()) { $('e-syncinfo').textContent = 'Repository und Token eintragen.'; return; }
+  $('e-syncinfo').textContent = 'Gleiche ab …';
+  await teilen();
+  $('e-syncinfo').textContent = sync.fehler ? 'Fehler: ' + sync.fehler : 'Klappt, abgeglichen ' + sync.stand + ' Uhr.';
+});
 $('e-wach').addEventListener('change', e => { cfg.wach = e.target.checked; sichern(); wachHalten(); });
 $('vollbild').addEventListener('click', () => { const d = document.documentElement; const f = d.requestFullscreen || d.webkitRequestFullscreen; if (f) { try { const r = f.call(d); if (r && r.catch) r.catch(() => melde('Vollbild nicht möglich')); } catch (e) { melde('Vollbild nicht möglich'); } } });
 $('zahnrad').addEventListener('click', oeffnen);
@@ -664,6 +746,7 @@ diaNeu();
 wachHalten();
 if (!cfg.zuhause) oeffnen();
 laden();
+teilen();
 }
 </script>
 </body>
