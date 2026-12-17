@@ -28,6 +28,34 @@ a{color:inherit}
 #stand{font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 .icon{border:0;padding:6px;min-width:44px;display:flex;align-items:center;justify-content:center}
 .icon svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#gruppen{display:flex;border-bottom:1px solid #444}
+#gruppen button{flex:1;border:0;border-radius:0;border-bottom:4px solid transparent;font-size:17px;font-weight:600;color:var(--mute);min-height:46px;padding:6px 4px}
+#gruppen button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink);font-weight:800}
+.wn{display:flex;align-items:center;gap:14px;margin:2px 0 8px}
+.wtxt{font-size:20px}
+.vt{font-size:16px;font-weight:700;margin:10px 0 2px}
+svg.verlauf{display:block;width:100%;overflow:visible}
+.eingabe{display:flex;gap:8px;align-items:center}
+.eingabe input{flex:1}
+.mic{flex:none;width:52px;padding:0;display:flex;align-items:center;justify-content:center}
+.mic svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+.mic.an{background:var(--ink);color:var(--bg)}
+.datum{margin-top:8px;font-size:14px;color:var(--mute)}
+.datum input{flex:0 1 200px}
+.todos{list-style:none;margin:12px 0 0;padding:0}
+.todos li{display:flex;align-items:center;gap:12px;border-top:1px solid #555;padding:6px 0;font-size:19px}
+.todos .tx{flex:1;overflow-wrap:anywhere}
+.hak{flex:none;width:36px;height:36px;min-height:0;padding:0;border-radius:8px;display:flex;align-items:center;justify-content:center}
+.hak svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:3}
+.x{flex:none;border:0;font-size:26px;line-height:1;color:var(--mute);min-width:44px;padding:0}
+.erl .tx{text-decoration:line-through;color:var(--mute)}
+.zw{font-size:16px;color:var(--mute);margin:18px 0 0;font-weight:600}
+.zettel-raster{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:14px}
+.zettel{border:2px solid #777;border-radius:12px;padding:12px 12px 6px;display:flex;flex-direction:column;gap:8px}
+.zettel.faellig{border:3px solid var(--ink)}
+.zt{font-size:21px;line-height:1.3;overflow-wrap:anywhere;flex:1}
+.zf{display:flex;justify-content:space-between;align-items:center;color:var(--mute);font-size:15px}
+.zettel.faellig .zf span{color:var(--ink);font-weight:700}
 #reiter{display:flex;gap:6px;padding:8px 10px;overflow-x:auto;border-bottom:1px solid #444;scrollbar-width:none}
 #reiter::-webkit-scrollbar{display:none}
 #reiter button{flex:none;border-width:1px;border-color:#555;border-radius:22px;padding:4px 14px;min-height:38px;font-size:15px}
@@ -59,17 +87,10 @@ sup{font-size:.5em;vertical-align:top;position:relative;top:.12em;letter-spacing
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
 .chips button{border-width:1px;border-radius:22px;min-height:40px;font-size:15px}
 .chips button.an{background:var(--ink);color:var(--bg)}
-.wb{border-top:1px solid var(--line);padding:12px 0 14px}
-.wb:first-of-type{border-top:0;padding-top:4px}
-.wk{font-size:16px;color:var(--mute)}
-.wk b{color:var(--ink);font-size:19px}
-.wn{display:flex;align-items:center;gap:14px;margin:2px 0 6px}
 .temp{font-size:clamp(52px,16vw,92px);font-weight:800;line-height:1;letter-spacing:-1px;flex:none}
 .wn small{display:block;color:var(--mute);font-size:15px}
 .wf{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:16px}
 .warn{display:inline-block;border:2px solid var(--ink);border-radius:8px;padding:2px 8px;margin-top:8px;font-weight:700}
-.wetter{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 28px}
-@media (min-width:560px){.wetter .wb{border-top:0;padding-top:4px}}
 @media (orientation:landscape) and (min-width:600px){
   .inhalt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:24px;align-items:start}
   .best{font-size:clamp(64px,13vw,150px)}
@@ -97,6 +118,7 @@ sup{font-size:.5em;vertical-align:top;position:relative;top:.12em;letter-spacing
     <button class="icon" id="neu" aria-label="Aktualisieren"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
     <button class="icon" id="zahnrad" aria-label="Einstellungen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </div>
+  <div id="gruppen" role="tablist" aria-label="Bereiche"></div>
   <div id="reiter" role="tablist"></div>
   <div id="seiten"></div>
 </div>
@@ -128,7 +150,7 @@ sup{font-size:.5em;vertical-align:top;position:relative;top:.12em;letter-spacing
     <div><label for="e-radius">Umkreis Wohnort</label><select id="e-radius"><option value="3">3 km</option><option value="5">5 km</option><option value="10">10 km</option><option value="15">15 km</option></select></div>
     <div><label for="e-hin">Hinweg (fürs Wetter)</label><select id="e-hin"><option value="5">5 Uhr</option><option value="6">6 Uhr</option><option value="7">7 Uhr</option><option value="8">8 Uhr</option><option value="9">9 Uhr</option></select></div>
     <div><label for="e-rueck">Rückweg (fürs Wetter)</label><select id="e-rueck"><option value="14">14 Uhr</option><option value="15">15 Uhr</option><option value="16">16 Uhr</option><option value="17">17 Uhr</option><option value="18">18 Uhr</option><option value="19">19 Uhr</option></select></div>
-    <div><label for="e-dia">Seiten automatisch wechseln (ohne Tour)</label><select id="e-dia"><option value="0">aus</option><option value="15">alle 15 s</option><option value="30">alle 30 s</option><option value="60">jede Minute</option></select></div>
+    <div><label for="e-dia">Seiten automatisch wechseln (ohne Tour und To-Do)</label><select id="e-dia"><option value="0">aus</option><option value="15">alle 15 s</option><option value="30">alle 30 s</option><option value="60">jede Minute</option></select></div>
   </div>
   <label class="schalter"><input type="checkbox" id="e-wach"> Bildschirm anlassen (für die Wand)</label>
   <button id="vollbild">Vollbild</button>
@@ -267,21 +289,30 @@ async function preiseHolen(ids) {
   preise = neu;
 }
 
-// ---------- Seiten ----------
-let seiten = [], daten = {}, aktiv = 0;
-function seitenListe() {
-  const l = [{id: 'heim', titel: cfg.zuhause ? 'Zuhause' : 'Zuhause'}];
-  cfg.personen.forEach((p, i) => l.push({id: 'p' + i, titel: p.name || 'Person ' + (i + 1)}));
-  l.push({id: 'wetter', titel: 'Wetter'});
-  l.push({id: 'tour', titel: 'Tour'});
-  return l;
+// ---------- Bereiche (Obergruppen) und Seiten ----------
+let gruppen = [], g = 0, seiten = [], daten = {}, aktiv = 0;
+(function () { const pos = lies('tp-pos', {}); g = pos.g || 0; aktiv = pos.i || 0; })();
+// dia: false = beim automatischen Wechsel überspringen
+function gruppenListe() {
+  const pn = cfg.personen.map((p, i) => p.name || 'Person ' + (i + 1));
+  return [
+    {titel: 'Tanken', seiten: [{id: 'heim', titel: 'Zuhause'}].concat(pn.map((n, i) => ({id: 'p' + i, titel: n})), [{id: 'tour', titel: 'Tour', dia: false}])},
+    {titel: 'Wetter', seiten: [{id: 'w-heim', titel: 'Zuhause'}].concat(pn.map((n, i) => ({id: 'w' + i, titel: 'Arbeit ' + n})))},
+    {titel: 'Notizen', seiten: [{id: 'todo', titel: 'To-Do', dia: false}, {id: 'pinn', titel: 'Pinnwand'}]}
+  ];
 }
 function aufbauen() {
-  seiten = seitenListe();
-  $('reiter').innerHTML = seiten.map((s, i) => '<button role="tab" data-i="' + i + '" aria-selected="' + (i === aktiv) + '">' + esc(s.titel) + '</button>').join('');
+  gruppen = gruppenListe();
+  $('gruppen').innerHTML = gruppen.map((x, i) => '<button role="tab" data-g="' + i + '">' + esc(x.titel) + '</button>').join('');
+  zeigeGruppe(Math.min(g, gruppen.length - 1), aktiv);
+}
+function zeigeGruppe(ng, i) {
+  g = ng; seiten = gruppen[g].seiten;
+  [].forEach.call($('gruppen').children, (b, k) => b.setAttribute('aria-selected', k === g));
+  $('reiter').innerHTML = seiten.map((s, k) => '<button role="tab" data-i="' + k + '">' + esc(s.titel) + '</button>').join('');
   $('seiten').innerHTML = seiten.map(s => '<section class="seite" id="s-' + s.id + '" role="tabpanel"></section>').join('');
   seiten.forEach(s => zeichne(s.id));
-  gehe(aktiv, false);
+  gehe(Math.max(0, Math.min(i || 0, seiten.length - 1)), false);
 }
 function gehe(i, weich) {
   aktiv = (i + seiten.length) % seiten.length;
@@ -290,17 +321,20 @@ function gehe(i, weich) {
   markiere();
 }
 function markiere() {
-  [].forEach.call($('reiter').children, (b, i) => b.setAttribute('aria-selected', i === aktiv));
+  [].forEach.call($('reiter').children, (b, k) => b.setAttribute('aria-selected', k === aktiv));
   const b = $('reiter').children[aktiv]; if (b && b.scrollIntoView) b.scrollIntoView({block: 'nearest', inline: 'nearest'});
-  const s = seiten[aktiv]; $('titel').textContent = s ? s.titel : 'Tankpreise';
+  const s = seiten[aktiv]; $('titel').textContent = s ? gruppen[g].titel + ' · ' + s.titel : 'Tankpreise';
+  schreib('tp-pos', {g: g, i: aktiv});
 }
 $('seiten').addEventListener('scroll', () => {
   const c = $('seiten'), i = Math.round(c.scrollLeft / Math.max(1, c.clientWidth));
   if (i !== aktiv && i >= 0 && i < seiten.length) { aktiv = i; markiere(); }
 }, {passive: true});
+$('gruppen').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { zeigeGruppe(+b.dataset.g, 0); diaNeu(); } });
 $('reiter').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { gehe(+b.dataset.i); diaNeu(); } });
-addEventListener('resize', () => gehe(aktiv, false));
-addEventListener('keydown', e => { if ($('einst').classList.contains('offen') || /INPUT|SELECT/.test(e.target.tagName)) return; if (e.key === 'ArrowRight') gehe(aktiv + 1); if (e.key === 'ArrowLeft') gehe(aktiv - 1); });
+let rzTimer;
+addEventListener('resize', () => { clearTimeout(rzTimer); rzTimer = setTimeout(() => { seiten.forEach(s => { if (s.id.charAt(0) === 'w') zeichne(s.id); }); gehe(aktiv, false); }, 200); });
+addEventListener('keydown', e => { if ($('einst').classList.contains('offen') || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; if (e.key === 'ArrowRight') gehe(aktiv + 1); if (e.key === 'ArrowLeft') gehe(aktiv - 1); });
 
 function preisHtml(p) { const t = p.toFixed(3).replace('.', ','); return esc(t.slice(0, -1)) + '<sup>' + esc(t.slice(-1)) + '</sup>'; }
 function mitPreis(liste) {
@@ -324,7 +358,8 @@ function einrichten(text) { return '<div class="hinweis">' + esc(text) + '<p>In 
 function zeichne(id) {
   const el = $('s-' + id); if (!el) return;
   const d = daten[id] || {};
-  if (id === 'wetter') { el.innerHTML = cfg.zuhause ? wetterHtml() : einrichten('Noch kein Wohnort eingetragen.'); return; }
+  if (id.charAt(0) === 'w') { el.innerHTML = wetterSeite(id); zeichneVerlauf(el); return; }
+  if (id === 'todo' || id === 'pinn') { notizSeite(el, id); return; }
   if (id === 'heim') {
     el.innerHTML = cfg.zuhause ? '<p class="weg">Rund um ' + esc(cfg.zuhause.name) + ' · ' + esc(cfg.radius) + ' km</p>' + block(d) : einrichten('Noch kein Wohnort eingetragen.');
   } else if (id === 'tour') {
@@ -345,6 +380,15 @@ $('seiten').addEventListener('click', e => {
   if (b.dataset.act === 'einst') oeffnen();
   else if (b.dataset.act === 'tourweg') { cfg.touren.splice(cfg.tour, 1); cfg.tour = cfg.touren.length ? 0 : -1; sichern(); laden(['tour']); }
   else if (b.dataset.tour != null) { cfg.tour = +b.dataset.tour; sichern(); laden(['tour']); }
+  else if (b.dataset.act === 'add') hinzu(b.dataset.ziel);
+  else if (b.dataset.act === 'mic') sprechen(b.dataset.ziel, b);
+  else if (b.dataset.act === 'haken') { todos.forEach(x => { if (x.id === b.dataset.id) x.done = !x.done; }); schreib('tp-todo', todos); zeichne('todo'); }
+  else if (b.dataset.act === 'weg') {
+    if (b.dataset.ziel === 'todo') { todos = todos.filter(x => x.id !== b.dataset.id); schreib('tp-todo', todos); }
+    else { pinns = pinns.filter(x => x.id !== b.dataset.id); schreib('tp-pinn', pinns); }
+    zeichne(b.dataset.ziel);
+  }
+  else if (b.dataset.act === 'aufraeumen') { todos = todos.filter(x => !x.done); schreib('tp-todo', todos); zeichne('todo'); }
 });
 
 // Ortsauswahl: suchen, Treffer antippen, gespeichert
@@ -378,48 +422,157 @@ const WMO = {0: 'Klar', 1: 'Überwiegend klar', 2: 'Teils bewölkt', 3: 'Bewölk
   71: 'Leichter Schnee', 73: 'Schnee', 75: 'Starker Schnee', 77: 'Schneegriesel', 80: 'Regenschauer', 81: 'Regenschauer',
   82: 'Starke Schauer', 85: 'Schneeschauer', 86: 'Schneeschauer', 95: 'Gewitter', 96: 'Gewitter mit Hagel', 99: 'Gewitter mit Hagel'};
 let wetter = null;
-function wetterOrte() {
-  const l = [];
-  if (cfg.zuhause) l.push({titel: 'Zuhause', ort: cfg.zuhause});
-  cfg.personen.forEach((p, i) => { if (p.arbeit) l.push({titel: 'Arbeit ' + (p.name || 'Person ' + (i + 1)), ort: p.arbeit}); });
-  return l;
-}
+function wetterOrt(id) { if (id === 'w-heim') return cfg.zuhause; const p = cfg.personen[+id.slice(1)]; return p ? p.arbeit : null; }
 async function wetterHolen() {
-  const orte = wetterOrte(); if (!orte.length) return;
+  const ids = ['w-heim'].concat(cfg.personen.map((p, i) => 'w' + i)).filter(wetterOrt);
+  if (!ids.length) return;
   try {
-    const d = await holen('https://api.open-meteo.com/v1/forecast?timezone=Europe%2FBerlin&forecast_days=2' +
-      '&latitude=' + orte.map(o => o.ort.lat).join(',') + '&longitude=' + orte.map(o => o.ort.lng).join(',') +
+    const orte = ids.map(wetterOrt);
+    const d = await holen('https://api.open-meteo.com/v1/forecast?timezone=Europe%2FBerlin&forecast_days=3' +
+      '&latitude=' + orte.map(o => o.lat).join(',') + '&longitude=' + orte.map(o => o.lng).join(',') +
       '&current=temperature_2m,weather_code,wind_speed_10m' +
       '&hourly=temperature_2m,weather_code,precipitation,precipitation_probability' +
       '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max');
-    wetter = {orte, d: Array.isArray(d) ? d : [d]};
+    const arr = Array.isArray(d) ? d : [d], by = {};
+    ids.forEach((id, k) => { by[id] = arr[k]; });
+    wetter = {by};
   } catch (e) { wetter = {fehler: e.message}; }
 }
 const grad = t => Math.round(t) + '°';
+const zwei = n => String(n).padStart(2, '0');
+const stdKey = (z, std) => z.getFullYear() + '-' + zwei(z.getMonth() + 1) + '-' + zwei(z.getDate()) + 'T' + zwei(std) + ':00';
 function fahrt(h, std) {
   // nächstes Vorkommen dieser Uhrzeit: heute, sonst morgen
   const z = new Date(); let tag = 'heute';
   if (z.getHours() >= std) { z.setDate(z.getDate() + 1); tag = 'morgen'; }
-  const k = z.getFullYear() + '-' + String(z.getMonth() + 1).padStart(2, '0') + '-' + String(z.getDate()).padStart(2, '0') + 'T' + String(std).padStart(2, '0') + ':00';
-  const i = h.time.indexOf(k); if (i < 0) return null;
+  const i = h.time.indexOf(stdKey(z, std)); if (i < 0) return null;
   const c = h.weather_code[i], t = h.temperature_2m[i], nass = h.precipitation[i] > 0 || (c >= 51 && c <= 99);
   return {tag, std, t, text: WMO[c] || '', regen: h.precipitation_probability[i],
     glatt: (t <= 1 && nass) || c === 56 || c === 57 || c === 66 || c === 67 || (c >= 71 && c <= 77) || c === 85 || c === 86 || c === 48};
 }
-function wetterHtml() {
+function wetterSeite(id) {
+  if (!cfg.zuhause) return einrichten('Noch kein Wohnort eingetragen.');
+  const o = wetterOrt(id);
+  if (!o) return einrichten('Für diese Person ist noch kein Arbeitsort eingetragen.');
   if (!wetter) return '<div class="hinweis">Lade …</div>';
   if (wetter.fehler) return '<div class="hinweis">Wetter nicht abrufbar: ' + esc(wetter.fehler) + '</div>';
-  return '<div class="wetter">' + wetter.orte.map((o, n) => {
-    const d = wetter.d[n]; if (!d || !d.current) return '';
-    const c = d.current, t = d.daily;
-    const wege = [fahrt(d.hourly, +cfg.hin), fahrt(d.hourly, +cfg.rueck)].filter(Boolean);
-    const warn = wege.filter(w => w.glatt);
-    return '<div class="wb"><div class="wk"><b>' + esc(o.titel) + '</b> · ' + esc(o.ort.name) + '</div>' +
-      '<div class="wn"><span class="temp">' + grad(c.temperature_2m) + '</span><span>' + esc(WMO[c.weather_code] || '') +
-      '<small>heute ' + grad(t.temperature_2m_min[0]) + ' bis ' + grad(t.temperature_2m_max[0]) + ' · Regen ' + esc(t.precipitation_probability_max[0]) + '\u00a0% · Wind ' + Math.round(c.wind_speed_10m) + ' km/h</small></span></div>' +
-      '<div class="wf">' + wege.map(w => '<span>' + w.tag + ' ' + w.std + ' Uhr: <b>' + grad(w.t) + '</b> ' + esc(w.text) + (w.regen >= 30 ? ', Regen\u00a0' + esc(w.regen) + '\u00a0%' : '') + '</span>').join('') + '</div>' +
-      (warn.length ? '<div class="warn">Glätte möglich: ' + warn.map(w => w.tag + ' ' + w.std + ' Uhr').join(', ') + '</div>' : '') + '</div>';
-  }).join('') + '</div>';
+  const d = wetter.by[id]; if (!d || !d.current) return '<div class="hinweis">Lade …</div>';
+  const c = d.current, t = d.daily;
+  const wege = [fahrt(d.hourly, +cfg.hin), fahrt(d.hourly, +cfg.rueck)].filter(Boolean), warn = wege.filter(w => w.glatt);
+  return '<p class="weg">' + esc(o.name) + '</p><div class="inhalt"><div>' +
+    '<div class="wn"><span class="temp">' + grad(c.temperature_2m) + '</span><span class="wtxt">' + esc(WMO[c.weather_code] || '') +
+    '<small>heute ' + grad(t.temperature_2m_min[0]) + ' bis ' + grad(t.temperature_2m_max[0]) + ' · Regen ' + esc(t.precipitation_probability_max[0]) + '\u00a0% · Wind ' + Math.round(c.wind_speed_10m) + '\u00a0km/h</small></span></div>' +
+    '<div class="wf">' + wege.map(w => '<span>' + w.tag + ' ' + w.std + ' Uhr: <b>' + grad(w.t) + '</b> ' + esc(w.text) + (w.regen >= 30 ? ', Regen\u00a0' + esc(w.regen) + '\u00a0%' : '') + '</span>').join('') + '</div>' +
+    (warn.length ? '<div class="warn">Glätte möglich: ' + warn.map(w => w.tag + ' ' + w.std + ' Uhr').join(', ') + '</div>' : '') +
+    '<p class="leise">Morgen ' + grad(t.temperature_2m_min[1]) + ' bis ' + grad(t.temperature_2m_max[1]) + ' · Regen ' + esc(t.precipitation_probability_max[1]) + '\u00a0%</p></div>' +
+    '<div><div class="vt">Tagesverlauf, nächste 24 Stunden</div><svg class="verlauf" data-id="' + id + '" role="img" aria-label="Temperatur und Regen der nächsten 24 Stunden"></svg>' +
+    '<div class="leise">Linie: Temperatur · Balken: Regenwahrscheinlichkeit (hell = es regnet laut Vorhersage)</div></div></div>';
+}
+const TAGE = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+function zeichneVerlauf(el) {
+  const svg = el.querySelector('svg.verlauf'); if (!svg || !wetter || !wetter.by) return;
+  const d = wetter.by[svg.getAttribute('data-id')]; if (!d || !d.hourly) return;
+  const h = d.hourly, z = new Date();
+  let s = h.time.indexOf(stdKey(z, z.getHours())); if (s < 0) s = 0;
+  const n = Math.min(25, h.time.length - s); if (n < 2) return;
+  const W = svg.clientWidth || (el.clientWidth - 32), H = 210, oben = 34, unten = 22, regenH = 48;
+  const tz = h.temperature_2m.slice(s, s + n);
+  let lo = Math.min.apply(null, tz), hi = Math.max.apply(null, tz);
+  if (hi - lo < 4) { const m = (hi + lo) / 2; lo = m - 2; hi = m + 2; }
+  const tH = H - oben - unten - regenH - 10;
+  const x = i => 14 + i * (W - 28) / (n - 1), y = t => oben + (hi - t) / (hi - lo) * tH;
+  const txt = (xx, yy, t, a, w) => '<text x="' + xx.toFixed(1) + '" y="' + yy.toFixed(1) + '" fill="#fff" font-size="13" text-anchor="' + (a || 'middle') + '"' + (w ? ' font-weight="700"' : '') + '>' + t + '</text>';
+  let out = '';
+  const bw = Math.max(3, (W - 28) / n - 3);
+  for (let i = 0; i < n; i++) {
+    const p = h.precipitation_probability[s + i] || 0;
+    if (p > 0) { const bh = p / 100 * regenH; out += '<rect x="' + (x(i) - bw / 2).toFixed(1) + '" y="' + (H - unten - bh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" fill="#fff" fill-opacity="' + (h.precipitation[s + i] > 0 ? 0.85 : 0.3) + '"/>'; }
+  }
+  out += '<line x1="0" x2="' + W + '" y1="' + (H - unten) + '" y2="' + (H - unten) + '" stroke="#fff" stroke-opacity=".5"/>';
+  if (lo < 0 && hi > 0) out += '<line x1="0" x2="' + W + '" y1="' + y(0).toFixed(1) + '" y2="' + y(0).toFixed(1) + '" stroke="#fff" stroke-dasharray="2 4"/>' + txt(W - 2, y(0) - 4, '0°', 'end');
+  [[+cfg.hin, 'Hinweg'], [+cfg.rueck, 'Rückweg']].forEach(f => {
+    for (let i = 0; i < n; i++) if (+h.time[s + i].slice(11, 13) === f[0]) {
+      out += '<line x1="' + x(i).toFixed(1) + '" x2="' + x(i).toFixed(1) + '" y1="14" y2="' + (H - unten) + '" stroke="#fff" stroke-dasharray="4 4" stroke-opacity=".7"/>' +
+        txt(Math.min(Math.max(x(i), 26), W - 26), 11, f[1]);
+    }
+  });
+  out += '<polyline fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" points="' + tz.map((t, i) => x(i).toFixed(1) + ',' + y(t).toFixed(1)).join(' ') + '"/>';
+  let vorher = -1;
+  for (let i = 0; i < n; i += 3) {
+    out += '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(tz[i]).toFixed(1) + '" r="3.5" fill="#fff"/>' + txt(x(i), y(tz[i]) - 9, grad(tz[i]), 'middle', true);
+    const std = +h.time[s + i].slice(11, 13), dt = new Date(h.time[s + i].slice(0, 10) + 'T12:00:00');
+    // beim Tageswechsel den Wochentag dazuschreiben (z. B. "Do 1")
+    out += txt(x(i), H - 5, i === 0 ? 'jetzt' : (std < vorher ? TAGE[dt.getDay()] + ' ' : '') + std + (W < 420 ? '' : ' Uhr'));
+    vorher = std;
+  }
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('height', H);
+  svg.innerHTML = out;
+}
+
+// ---------- Notizen: To-Do und Pinnwand (nur auf diesem Gerät gespeichert) ----------
+let todos = lies('tp-todo', []), pinns = lies('tp-pinn', []);
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const MIC = '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+const HAKEN = '<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>';
+const neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function notizSeite(el, id) {
+  const todo = id === 'todo';
+  if (!el.dataset.fertig) {
+    el.innerHTML = '<div class="eingabe"><input id="in-' + id + '" placeholder="' + (todo ? 'Neue Aufgabe' : 'Neue Erinnerung') + '" maxlength="200" enterkeyhint="done" autocomplete="off">' +
+      (SR ? '<button class="mic" data-act="mic" data-ziel="' + id + '" aria-label="Spracheingabe" aria-pressed="false">' + MIC + '</button>' : '') +
+      '<button class="voll" data-act="add" data-ziel="' + id + '">' + (todo ? 'Dazu' : 'Anheften') + '</button></div>' +
+      (todo ? '' : '<div class="reihe datum"><label for="dt-pinn">Erinnern am (optional)</label><input type="date" id="dt-pinn"></div>') +
+      '<p class="leise">' + (SR ? 'Mikrofon antippen und sprechen, der Eintrag wird direkt gespeichert. ' : 'Zum Sprechen die Mikrofon-Taste der Tastatur benutzen. ') + 'Nur auf diesem Gerät gespeichert.</p>' +
+      '<div class="ls"></div>';
+    el.dataset.fertig = '1';
+    el.querySelector('input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); hinzu(id); } });
+  }
+  el.querySelector('.ls').innerHTML = todo ? todoHtml() : pinnHtml();
+}
+function hinzu(id, text) {
+  const inp = $('in-' + id); text = (text != null ? text : inp ? inp.value : '').trim(); if (!text) return;
+  if (id === 'todo') { todos.unshift({id: neueId(), text, done: false, t: Date.now()}); schreib('tp-todo', todos); }
+  else { const dt = $('dt-pinn'); pinns.unshift({id: neueId(), text, datum: dt ? dt.value : '', t: Date.now()}); schreib('tp-pinn', pinns); if (dt) dt.value = ''; }
+  if (inp) inp.value = '';
+  zeichne(id);
+}
+function todoHtml() {
+  const zeile = x => '<li class="' + (x.done ? 'erl' : '') + '"><button class="hak" data-act="haken" data-id="' + esc(x.id) + '" aria-label="' + (x.done ? 'Wieder öffnen' : 'Erledigt') + '" aria-pressed="' + !!x.done + '">' + (x.done ? HAKEN : '') + '</button>' +
+    '<span class="tx">' + esc(x.text) + '</span><button class="x" data-act="weg" data-ziel="todo" data-id="' + esc(x.id) + '" aria-label="Löschen">×</button></li>';
+  const offen = todos.filter(x => !x.done), erl = todos.filter(x => x.done);
+  return (offen.length ? '<ul class="todos">' + offen.map(zeile).join('') + '</ul>' : '<p class="hinweis">Nichts offen.</p>') +
+    (erl.length ? '<p class="zw">Erledigt</p><ul class="todos">' + erl.map(zeile).join('') + '</ul><p><button data-act="aufraeumen">Erledigte löschen (' + erl.length + ')</button></p>' : '');
+}
+function tagInfo(ds) {
+  if (!ds) return {text: '', faellig: false};
+  const t = ds.split('-').map(Number), dt = new Date(t[0], t[1] - 1, t[2]), h = new Date(); h.setHours(0, 0, 0, 0);
+  const diff = Math.round((dt - h) / 864e5), kurz = TAGE[dt.getDay()] + ' ' + t[2] + '.' + t[1] + '.';
+  if (diff < 0) return {text: 'Überfällig seit ' + kurz, faellig: true};
+  if (diff === 0) return {text: 'Heute', faellig: true};
+  if (diff === 1) return {text: 'Morgen', faellig: false};
+  return {text: kurz, faellig: false};
+}
+function pinnHtml() {
+  if (!pinns.length) return '<p class="hinweis">Noch nichts angeheftet.</p>';
+  const l = pinns.slice().sort((a, b) => (a.datum ? 0 : 1) - (b.datum ? 0 : 1) || (a.datum < b.datum ? -1 : a.datum > b.datum ? 1 : 0) || b.t - a.t);
+  return '<div class="zettel-raster">' + l.map(x => { const i = tagInfo(x.datum);
+    return '<div class="zettel' + (i.faellig ? ' faellig' : '') + '"><div class="zt">' + esc(x.text) + '</div><div class="zf"><span>' + esc(i.text) + '</span>' +
+      '<button class="x" data-act="weg" data-ziel="pinn" data-id="' + esc(x.id) + '" aria-label="Zettel entfernen">×</button></div></div>'; }).join('') + '</div>';
+}
+let rec = null;
+function sprechen(id, btn) {
+  if (rec) { rec.stop(); return; }
+  const inp = $('in-' + id); let fertig = '';
+  rec = new SR(); rec.lang = 'de-DE'; rec.interimResults = true; rec.maxAlternatives = 1;
+  btn.classList.add('an'); btn.setAttribute('aria-pressed', 'true'); melde('Sprich jetzt …');
+  rec.onresult = e => { let t = ''; for (let i = 0; i < e.results.length; i++) { t += e.results[i][0].transcript; if (e.results[i].isFinal) fertig = t; } if (inp) inp.value = t; };
+  rec.onerror = e => melde(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'Mikrofon nicht erlaubt' : e.error === 'no-speech' ? 'Nichts gehört' : 'Spracheingabe: ' + e.error);
+  rec.onend = () => {
+    rec = null; btn.classList.remove('an'); btn.setAttribute('aria-pressed', 'false');
+    const t = fertig.trim();
+    if (t) { hinzu(id, t.charAt(0).toUpperCase() + t.slice(1)); melde('Gespeichert: ' + t); }
+  };
+  try { rec.start(); } catch (e) { rec = null; btn.classList.remove('an'); melde('Spracheingabe nicht möglich'); }
 }
 
 // ---------- Laden ----------
@@ -427,11 +580,10 @@ let laeuft = false, nochmal = false;
 async function laden(nur) {
   if (laeuft) { nochmal = true; return; } laeuft = true;
   $('stand').textContent = 'lädt …';
-  const ziele = nur || seiten.map(s => s.id);
+  const ziele = nur || ['heim', 'tour'].concat(cfg.personen.map((p, i) => 'p' + i));
   try {
     const listen = {};
     for (const id of ziele) {
-      if (id === 'wetter') continue;
       const d = daten[id] = {};
       try {
         if (id === 'heim') { if (cfg.zuhause) d.liste = await tankstellenHeim(cfg.zuhause); }
@@ -460,14 +612,17 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { wa
 
 // ---------- Diashow und Wachhalten ----------
 let diaTimer;
-// Automatischer Wechsel: "Tour" wird übersprungen; wer gerade auf "Tour" plant, wird nicht weggeblättert
+// Automatischer Wechsel über alle Bereiche; Tour und To-Do werden übersprungen,
+// und wer gerade dort ist, wird nicht weggeblättert
 function diaNeu() {
   clearInterval(diaTimer);
   if (+cfg.dia > 0) diaTimer = setInterval(() => {
-    if ($('einst').classList.contains('offen') || !seiten.length || seiten[aktiv].id === 'tour') return;
-    let i = aktiv;
-    do { i = (i + 1) % seiten.length; } while (seiten[i].id === 'tour' && i !== aktiv);
-    gehe(i);
+    if ($('einst').classList.contains('offen') || !seiten.length || seiten[aktiv].dia === false) return;
+    if (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+    const flach = [];
+    gruppen.forEach((gr, gi) => gr.seiten.forEach((x, si) => { if (x.dia !== false) flach.push([gi, si]); }));
+    const k = flach.findIndex(x => x[0] === g && x[1] === aktiv), n = flach[(k + 1) % flach.length];
+    if (n[0] !== g) zeigeGruppe(n[0], n[1]); else gehe(n[1]);
   }, cfg.dia * 1000);
 }
 let sperre = null;

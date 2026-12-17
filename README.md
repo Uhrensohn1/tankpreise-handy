@@ -16,16 +16,26 @@ Alle Einstellungen bleiben **nur auf dem Handy** gespeichert. In diesem Reposito
 keine Orte und keine Schlüssel.
 
 ## Bedienung
-- **Reiter oben** oder **wischen**: Zuhause, Person 1, Person 2, Wetter, Tour.
-- **Wetter:** Wohnort und beide Arbeitsorte, mit Temperatur zur Hin- und Rückfahrt
-  (Uhrzeiten in den Einstellungen) und einem Hinweis bei möglicher Glätte.
-- **Tour:** beliebiges Ziel eingeben. Die festen Arbeitswege bleiben unverändert, die letzten
-  Ziele werden gemerkt.
-- **Navi:** öffnet Google Maps mit der Tankstelle als Ziel.
-- Preise aktualisieren sich alle 10 Minuten, oder über den Pfeil oben.
+Oben die **Bereiche**, darunter deren **Seiten** (antippen oder wischen):
+
+- **Tanken:** Zuhause, Person 1, Person 2, Tour
+  - **Tour:** beliebiges Ziel eingeben. Die festen Arbeitswege bleiben unverändert, die
+    letzten Ziele werden gemerkt.
+  - **Navi:** öffnet Google Maps mit der Tankstelle als Ziel.
+- **Wetter:** Zuhause und je ein Arbeitsort. Mit Wetter zur Hin- und Rückfahrt (Uhrzeiten in
+  den Einstellungen), Hinweis bei möglicher Glätte und **Tagesverlauf** der nächsten
+  24 Stunden (Temperatur als Linie, Regen als Balken).
+- **Notizen:**
+  - **To-Do:** Aufgaben eintippen oder per **Mikrofon** einsprechen, abhaken, löschen.
+  - **Pinnwand:** Erinnerungen als Zettel, optional mit Datum. Fällige Zettel („Heute“,
+    „Überfällig“) sind dick umrandet.
+  - Notizen bleiben **nur auf diesem Gerät** gespeichert.
+
+Preise und Wetter aktualisieren sich alle 10 Minuten, oder über den Pfeil oben.
 
 ## Als Bildschirm an der Wand
-In den Einstellungen: **Seiten automatisch wechseln** (die Seite „Tour“ wird dabei übersprungen), **Bildschirm anlassen** und
+In den Einstellungen: **Seiten automatisch wechseln**. Es geht durch alle Seiten eines Bereichs,
+dann zum nächsten Bereich. „Tour“ und „To-Do“ werden übersprungen. Dazu kommen **Bildschirm anlassen** und
 **Vollbild**. Das Handy dauerhaft ans Ladegerät hängen. Bei alten Akkus regelmäßig prüfen,
 ob er sich aufbläht.
 
