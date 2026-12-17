@@ -166,7 +166,13 @@ sup{font-size:.5em;vertical-align:top;position:relative;top:.12em;letter-spacing
   <h3>Tankerkönig-Schlüssel</h3>
   <label for="e-key">Aus der E-Mail von Tankerkönig. Ohne Schlüssel laufen Demo-Daten.</label>
   <input id="e-key" autocomplete="off" spellcheck="false" placeholder="12345678-abcd-…">
+  <h3>Verbindung testen</h3>
+  <p class="leise">Prüft jeden Dienst einzeln. Bei Problemen davon ein Bildschirmfoto machen.</p>
+  <button id="e-test">Verbindung testen</button>
+  <div id="e-testergebnis" class="leise" style="white-space:pre-line;margin-top:8px"></div>
+
   <p class="leise">Preise: Tankerkönig (MTS-K, CC BY 4.0). Strecken und Ortssuche: OpenStreetMap. Wetter: Open-Meteo.</p>
+  <p class="leise" id="e-version"></p>
 </div>
 <div id="meldung" role="status" aria-live="polite"></div>
 
@@ -316,6 +322,50 @@ async function preiseHolen(ids) {
   }
   if (!gut && fehler) throw fehler;  // nur wenn gar nichts kam; sonst die Preise zeigen, die da sind
   preise = neu;
+}
+
+const VERSION = '2026-12-17 d';
+// Ausweichweg: Preise aus list.php (enthält bei type=all die Preise) statt aus prices.php
+async function preiseAusListen(ursache) {
+  const kreise = [];
+  if (cfg.zuhause && daten.heim && daten.heim.liste) kreise.push([cfg.zuhause.lat, cfg.zuhause.lng, cfg.radius]);
+  Object.keys(daten).forEach(id => { const d = daten[id]; if (d.r && d.liste) stuetz(d.r.punkte, ABSTAND).forEach(p => kreise.push([p[0], p[1], RADIUS])); });
+  const neu = {}; let gut = 0, fehler = ursache;
+  for (const k of kreise) {
+    try {
+      const d = await holen(TK + 'list.php?type=all&sort=dist&lat=' + k[0] + '&lng=' + k[1] + '&rad=' + k[2] + '&apikey=' + encodeURIComponent(key()));
+      if (!d.ok) throw new Error(d.message || 'Tankerkönig-Fehler');
+      (d.stations || []).forEach(s => { neu[s.id] = {status: s.isOpen ? 'open' : 'closed', e5: s.e5, e10: s.e10, diesel: s.diesel}; });
+      gut++;
+    } catch (e) { fehler = e; }
+  }
+  if (!gut) throw fehler;
+  preise = neu;
+}
+async function verbindungTesten() {
+  const out = $('e-testergebnis'), z = cfg.zuhause || {lat: 50.31, lng: 7.6};
+  const tests = [
+    ['Tankerkönig Tankstellen', TK + 'list.php?type=all&sort=dist&lat=' + z.lat + '&lng=' + z.lng + '&rad=2&apikey=' + encodeURIComponent(key()), d => d.ok ? (d.stations || []).length + ' Tankstellen' : 'Meldung: ' + d.message],
+    ['Tankerkönig Preise', null, null],
+    ['Strecken (OSRM)', OSRM + z.lng + ',' + z.lat + ';' + (z.lng + 0.05) + ',' + (z.lat + 0.05) + '?overview=false', d => d.code],
+    ['Wetter (Open-Meteo)', 'https://api.open-meteo.com/v1/forecast?latitude=' + z.lat + '&longitude=' + z.lng + '&current=temperature_2m', d => d.current ? Math.round(d.current.temperature_2m) + '°' : 'unerwartete Antwort'],
+    ['Ortssuche (Nominatim)', NOMI + 'search?format=jsonv2&limit=1&q=Lahnstein', d => d.length + ' Treffer'],
+    ['Ortssuche (Photon)', PHOTON + 'api/?limit=1&q=Lahnstein', d => (d.features || []).length + ' Treffer']
+  ];
+  let ids = '';
+  const zeilen = ['Version ' + VERSION + ' · Schlüssel: ' + (cfg.key ? (key() === DEMO ? 'Demo' : 'eigener (…' + key().slice(-4) + ')') : 'Demo')];
+  out.textContent = zeilen.join('\n') + '\nTeste …';
+  for (const t of tests) {
+    let url = t[1], pruef = t[2];
+    if (!url) { if (!ids) { zeilen.push(t[0] + ': übersprungen'); continue; } url = TK + 'prices.php?ids=' + ids + '&apikey=' + encodeURIComponent(key()); pruef = d => d.ok ? Object.keys(d.prices || {}).length + ' Preise' : 'Meldung: ' + d.message; }
+    const t0 = Date.now();
+    try {
+      const d = await holen(url);
+      if (t[0] === 'Tankerkönig Tankstellen' && d.ok) ids = (d.stations || []).slice(0, 3).map(x => x.id).join(',');
+      zeilen.push('OK ' + t[0] + ': ' + pruef(d) + ' (' + (Date.now() - t0) + ' ms)');
+    } catch (e) { zeilen.push('FEHLER ' + t[0] + ': ' + (e.name === 'AbortError' ? 'keine Antwort (Zeitüberschreitung)' : e.message)); }
+    out.textContent = zeilen.join('\n');
+  }
 }
 
 // ---------- Bereiche (Obergruppen) und Seiten ----------
@@ -694,7 +744,10 @@ async function laden(nur) {
     }
     const ids = [].concat.apply([], Object.keys(daten).map(k => (daten[k].liste || []).map(s => s.id)));
     const w = wetterHolen();
-    if (ids.length) await preiseHolen(ids);
+    if (ids.length) {
+      try { await preiseHolen(ids); }
+      catch (e) { await preiseAusListen(e); }  // Ausweichweg über die Tankstellen-Liste
+    }
     await w;
     ladeFehler = '';
     ziele.forEach(id => { if (daten[id] && daten[id].fehler) ladeFehler = daten[id].fehler; });
@@ -763,6 +816,8 @@ $('e-sync').addEventListener('click', async () => {
 $('e-wach').addEventListener('change', e => { cfg.wach = e.target.checked; sichern(); wachHalten(); });
 $('vollbild').addEventListener('click', () => { const d = document.documentElement; const f = d.requestFullscreen || d.webkitRequestFullscreen; if (f) { try { const r = f.call(d); if (r && r.catch) r.catch(() => melde('Vollbild nicht möglich')); } catch (e) { melde('Vollbild nicht möglich'); } } });
 $('zahnrad').addEventListener('click', oeffnen);
+$('e-test').addEventListener('click', verbindungTesten);
+$('e-version').textContent = 'Version ' + VERSION;
 $('fertig').addEventListener('click', () => {
   $('einst').classList.remove('offen');
   diaNeu();
