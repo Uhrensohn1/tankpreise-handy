@@ -32,6 +32,9 @@ Oben die **Bereiche**, darunter deren **Seiten** (antippen oder wischen):
   läuft nach 10 Sekunden ohne Bedienung weiter.
 - **Notizen:**
   - **To-Do:** Aufgaben eintippen oder per **Mikrofon** einsprechen, abhaken, löschen.
+  - **Einkauf:** Einkaufsliste, eintippen oder einsprechen. Mehrere Sachen auf einmal mit Komma
+    oder „und“ („Milch, Brot und Eier“). Doppeltes wird nicht doppelt eingetragen, Gekauftes
+    abhaken und mit „Gekaufte löschen“ aufräumen. Wird wie To-Do beim Blättern übersprungen.
   - **Pinnwand:** Erinnerungen als Zettel, optional mit Datum. Fällige Zettel („Heute“,
     „Überfällig“) sind dick umrandet.
   - Ohne Einrichtung bleiben Notizen **nur auf diesem Gerät**. Zum Teilen siehe unten.
@@ -39,7 +42,7 @@ Oben die **Bereiche**, darunter deren **Seiten** (antippen oder wischen):
 Preise und Wetter aktualisieren sich alle 10 Minuten, oder über den Pfeil oben.
 
 ## Notizen und Einstellungen zwischen Handys teilen (optional)
-To-Do und Pinnwand werden dann in einer Datei `notizen.json` in einem **privaten**
+To-Do, Einkaufsliste und Pinnwand werden dann in einer Datei `notizen.json` in einem **privaten**
 GitHub-Repository gespeichert. Abgeglichen wird nach jeder Änderung und jede Minute.
 Gleichzeitige Änderungen auf zwei Handys werden zusammengeführt, Gelöschtes bleibt gelöscht.
 

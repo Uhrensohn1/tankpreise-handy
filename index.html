@@ -153,13 +153,13 @@ sup{font-size:.5em;vertical-align:top;position:relative;top:.12em;letter-spacing
     <div><label for="e-anzahl">Tankstellen je Seite</label><select id="e-anzahl"><option>3</option><option>5</option><option>8</option></select></div>
     <div><label for="e-korridor">Abstand zur Strecke</label><select id="e-korridor"><option value="0.5">0,5 km</option><option value="1">1 km</option><option value="2">2 km</option><option value="3">3 km</option></select></div>
     <div><label for="e-radius">Umkreis Wohnort</label><select id="e-radius"><option value="3">3 km</option><option value="5">5 km</option><option value="10">10 km</option><option value="15">15 km</option></select></div>
-    <div><label for="e-dia">Seiten automatisch wechseln (ohne Tour und To-Do)</label><select id="e-dia"><option value="0">aus</option><option value="15">alle 15 s</option><option value="30">alle 30 s</option><option value="60">jede Minute</option></select></div>
+    <div><label for="e-dia">Seiten automatisch wechseln (ohne Tour, To-Do und Einkauf)</label><select id="e-dia"><option value="0">aus</option><option value="15">alle 15 s</option><option value="30">alle 30 s</option><option value="60">jede Minute</option></select></div>
   </div>
   <label class="schalter"><input type="checkbox" id="e-wach"> Bildschirm anlassen (für die Wand)</label>
   <button id="vollbild">Vollbild</button>
 
   <h3>Notizen und Einstellungen teilen (optional)</h3>
-  <p class="leise">Damit To-Do, Pinnwand und Einstellungen auf mehreren Handys gleich sind. Einmalig: auf GitHub ein <b>privates</b> Repository anlegen (z. B. „notizen“) und einen
+  <p class="leise">Damit To-Do, Einkaufsliste, Pinnwand und Einstellungen auf mehreren Handys gleich sind. Einmalig: auf GitHub ein <b>privates</b> Repository anlegen (z. B. „notizen“) und einen
     <b>Fine-grained Token</b> erstellen, der nur für dieses Repository gilt, mit der Berechtigung <b>Contents: Read and write</b>. Beides auf jedem Handy eintragen.
     Der Token liegt danach auf dem Handy, wer das Handy entsperrt in der Hand hat, könnte ihn auslesen.</p>
   <label for="e-repo">Repository</label><input id="e-repo" autocomplete="off" spellcheck="false" placeholder="benutzername/notizen">
@@ -340,7 +340,7 @@ async function preiseHolen(ids) {
   preise = neu;
 }
 
-const VERSION = '2026-12-17 h';
+const VERSION = '2026-12-18 a';
 // Ausweichweg: Preise aus list.php (enthält bei type=all die Preise) statt aus prices.php
 async function preiseAusListen(ursache) {
   const kreise = [];
@@ -393,7 +393,7 @@ function gruppenListe() {
   return [
     {titel: 'Tanken', seiten: [{id: 'heim', titel: 'Zuhause'}].concat(pn.map((n, i) => ({id: 'p' + i, titel: n})), [{id: 'tour', titel: 'Tour', dia: false}])},
     {titel: 'Wetter', seiten: [{id: 'w-heim', titel: 'Zuhause'}].concat(pn.map((n, i) => ({id: 'w' + i, titel: 'Arbeit ' + n})))},
-    {titel: 'Notizen', seiten: [{id: 'todo', titel: 'To-Do', dia: false}, {id: 'pinn', titel: 'Pinnwand'}]}
+    {titel: 'Notizen', seiten: [{id: 'todo', titel: 'To-Do', dia: false}, {id: 'einkauf', titel: 'Einkauf', dia: false}, {id: 'pinn', titel: 'Pinnwand'}]}
   ];
 }
 function aufbauen() {
@@ -460,7 +460,7 @@ function zeichne(id) {
   const el = $('s-' + id); if (!el) return;
   const d = daten[id] || {};
   if (id.charAt(0) === 'w') { el.innerHTML = wetterSeite(id); zeichneVerlauf(el); return; }
-  if (id === 'todo' || id === 'pinn') { notizSeite(el, id); return; }
+  if (id === 'todo' || id === 'einkauf' || id === 'pinn') { notizSeite(el, id); return; }
   if (id === 'heim') {
     el.innerHTML = cfg.zuhause ? '<p class="weg">Rund um ' + esc(cfg.zuhause.name) + ' · ' + esc(cfg.radius) + ' km</p>' + block(d) : einrichten('Noch kein Wohnort eingetragen.');
   } else if (id === 'tour') {
@@ -483,13 +483,13 @@ $('seiten').addEventListener('click', e => {
   else if (b.dataset.tour != null) { cfg.tour = +b.dataset.tour; sichern(); laden(['tour']); }
   else if (b.dataset.act === 'add') hinzu(b.dataset.ziel);
   else if (b.dataset.act === 'mic') sprechen(b.dataset.ziel, b);
-  else if (b.dataset.act === 'haken') { todos.forEach(x => { if (x.id === b.dataset.id) { x.done = !x.done; x.u = Date.now(); } }); notizenGeaendert('todo'); }
+  else if (b.dataset.act === 'haken') { liste(b.dataset.ziel).forEach(x => { if (x.id === b.dataset.id) { x.done = !x.done; x.u = Date.now(); } }); notizenGeaendert(b.dataset.ziel); }
   else if (b.dataset.act === 'weg') {
     tomb[b.dataset.id] = Date.now();
-    if (b.dataset.ziel === 'todo') todos = todos.filter(x => x.id !== b.dataset.id); else pinns = pinns.filter(x => x.id !== b.dataset.id);
+    if (b.dataset.ziel === 'pinn') pinns = pinns.filter(x => x.id !== b.dataset.id); else setzeListe(b.dataset.ziel, liste(b.dataset.ziel).filter(x => x.id !== b.dataset.id));
     notizenGeaendert(b.dataset.ziel);
   }
-  else if (b.dataset.act === 'aufraeumen') { todos.forEach(x => { if (x.done) tomb[x.id] = Date.now(); }); todos = todos.filter(x => !x.done); notizenGeaendert('todo'); }
+  else if (b.dataset.act === 'aufraeumen') { const z = b.dataset.ziel; liste(z).forEach(x => { if (x.done) tomb[x.id] = Date.now(); }); setzeListe(z, liste(z).filter(x => !x.done)); notizenGeaendert(z); }
 });
 
 // Ortsauswahl: suchen, Treffer antippen, gespeichert
@@ -668,25 +668,26 @@ document.addEventListener('click', e => {
   document.querySelectorAll('.seite').forEach(el => zeichneVerlauf(el));
 });
 
-// ---------- Notizen: To-Do und Pinnwand (nur auf diesem Gerät gespeichert) ----------
-let todos = lies('tp-todo', []), pinns = lies('tp-pinn', []);
+// ---------- Notizen: To-Do, Einkaufsliste und Pinnwand ----------
+let todos = lies('tp-todo', []), pinns = lies('tp-pinn', []), einkauf = lies('tp-eink', []);
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const MIC = '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
 const HAKEN = '<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>';
 const neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 function notizSeite(el, id) {
-  const todo = id === 'todo';
+  const pinn = id === 'pinn', eink = id === 'einkauf';
   if (!el.dataset.fertig) {
-    el.innerHTML = '<div class="eingabe"><input id="in-' + id + '" placeholder="' + (todo ? 'Neue Aufgabe' : 'Neue Erinnerung') + '" maxlength="200" enterkeyhint="done" autocomplete="off">' +
+    el.innerHTML = '<div class="eingabe"><input id="in-' + id + '" placeholder="' + (pinn ? 'Neue Erinnerung' : eink ? 'Was fehlt?' : 'Neue Aufgabe') + '" maxlength="200" enterkeyhint="done" autocomplete="off">' +
       (SR ? '<button class="mic" data-act="mic" data-ziel="' + id + '" aria-label="Spracheingabe" aria-pressed="false">' + MIC + '</button>' : '') +
-      '<button class="voll" data-act="add" data-ziel="' + id + '">' + (todo ? 'Dazu' : 'Anheften') + '</button></div>' +
-      (todo ? '' : '<div class="reihe datum"><label for="dt-pinn">Erinnern am (optional)</label><input type="date" id="dt-pinn"></div>') +
-      '<p class="leise">' + (SR ? 'Mikrofon antippen und sprechen, der Eintrag wird direkt gespeichert.' : 'Zum Sprechen die Mikrofon-Taste der Tastatur benutzen.') + '</p>' +
+      '<button class="voll" data-act="add" data-ziel="' + id + '">' + (pinn ? 'Anheften' : 'Dazu') + '</button></div>' +
+      (pinn ? '<div class="reihe datum"><label for="dt-pinn">Erinnern am (optional)</label><input type="date" id="dt-pinn"></div>' : '') +
+      '<p class="leise">' + (SR ? 'Mikrofon antippen und sprechen, der Eintrag wird direkt gespeichert.' : 'Zum Sprechen die Mikrofon-Taste der Tastatur benutzen.') +
+      (eink ? ' Mehrere Sachen auf einmal: mit Komma oder „und“ trennen, z. B. „Milch, Brot und Eier“.' : '') + '</p>' +
       '<p class="leise sync"></p><div class="ls"></div>';
     el.dataset.fertig = '1';
     el.querySelector('input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); hinzu(id); } });
   }
-  el.querySelector('.ls').innerHTML = todo ? todoHtml() : pinnHtml();
+  el.querySelector('.ls').innerHTML = pinn ? pinnHtml() : todoHtml(id);
   el.querySelector('.sync').textContent = !teilAktiv() ? 'Nur auf diesem Gerät gespeichert. Teilen mit anderen Handys: Einstellungen → Notizen und Einstellungen teilen.' :
     sync.fehler ? 'Abgleich fehlgeschlagen: ' + sync.fehler + ' (wird erneut versucht)' :
     'Geteilt über GitHub' + (sync.stand ? ', abgeglichen ' + sync.stand + ' Uhr' : ', wird abgeglichen …');
@@ -695,16 +696,28 @@ function hinzu(id, text) {
   const inp = $('in-' + id); text = (text != null ? text : inp ? inp.value : '').trim(); if (!text) return;
   const jetzt = Date.now();
   if (id === 'todo') todos.unshift({id: neueId(), text, done: false, t: jetzt, u: jetzt});
+  else if (id === 'einkauf') {
+    // "Milch, Brot und Eier" -> drei Einträge; schon vorhandenes nicht doppelt, Gekauftes wieder auf die Liste
+    text.split(/\s*(?:,|;|\bund\b|\n)\s*/i).map(t => t.trim()).filter(Boolean).reverse().forEach(t => {
+      t = t.charAt(0).toUpperCase() + t.slice(1);
+      const da = einkauf.filter(x => x.text.toLowerCase() === t.toLowerCase())[0];
+      if (da) { if (da.done) { da.done = false; da.u = jetzt; } }
+      else einkauf.unshift({id: neueId(), text: t, done: false, t: jetzt, u: jetzt});
+    });
+  }
   else { const dt = $('dt-pinn'); pinns.unshift({id: neueId(), text, datum: dt ? dt.value : '', t: jetzt, u: jetzt}); if (dt) dt.value = ''; }
   if (inp) inp.value = '';
   notizenGeaendert(id);
 }
-function todoHtml() {
-  const zeile = x => '<li class="' + (x.done ? 'erl' : '') + '"><button class="hak" data-act="haken" data-id="' + esc(x.id) + '" aria-label="' + (x.done ? 'Wieder öffnen' : 'Erledigt') + '" aria-pressed="' + !!x.done + '">' + (x.done ? HAKEN : '') + '</button>' +
-    '<span class="tx">' + esc(x.text) + '</span><button class="x" data-act="weg" data-ziel="todo" data-id="' + esc(x.id) + '" aria-label="Löschen">×</button></li>';
-  const offen = todos.filter(x => !x.done), erl = todos.filter(x => x.done);
-  return (offen.length ? '<ul class="todos">' + offen.map(zeile).join('') + '</ul>' : '<p class="hinweis">Nichts offen.</p>') +
-    (erl.length ? '<p class="zw">Erledigt</p><ul class="todos">' + erl.map(zeile).join('') + '</ul><p><button data-act="aufraeumen">Erledigte löschen (' + erl.length + ')</button></p>' : '');
+const liste = id => id === 'einkauf' ? einkauf : todos;
+function setzeListe(id, l) { if (id === 'einkauf') einkauf = l; else todos = l; }
+function todoHtml(id) {
+  const eink = id === 'einkauf', l = liste(id);
+  const zeile = x => '<li class="' + (x.done ? 'erl' : '') + '"><button class="hak" data-act="haken" data-ziel="' + id + '" data-id="' + esc(x.id) + '" aria-label="' + (x.done ? 'Wieder auf die Liste' : eink ? 'Gekauft' : 'Erledigt') + '" aria-pressed="' + !!x.done + '">' + (x.done ? HAKEN : '') + '</button>' +
+    '<span class="tx">' + esc(x.text) + '</span><button class="x" data-act="weg" data-ziel="' + id + '" data-id="' + esc(x.id) + '" aria-label="Löschen">×</button></li>';
+  const offen = l.filter(x => !x.done), erl = l.filter(x => x.done);
+  return (offen.length ? '<ul class="todos">' + offen.map(zeile).join('') + '</ul>' : '<p class="hinweis">' + (eink ? 'Die Einkaufsliste ist leer.' : 'Nichts offen.') + '</p>') +
+    (erl.length ? '<p class="zw">' + (eink ? 'Gekauft' : 'Erledigt') + '</p><ul class="todos">' + erl.map(zeile).join('') + '</ul><p><button data-act="aufraeumen" data-ziel="' + id + '">' + (eink ? 'Gekaufte' : 'Erledigte') + ' löschen (' + erl.length + ')</button></p>' : '');
 }
 function tagInfo(ds) {
   if (!ds) return {text: '', faellig: false};
@@ -723,14 +736,14 @@ function pinnHtml() {
       '<button class="x" data-act="weg" data-ziel="pinn" data-id="' + esc(x.id) + '" aria-label="Zettel entfernen">×</button></div></div>'; }).join('') + '</div>';
 }
 // ---------- Notizen teilen über ein privates GitHub-Repository (optional) ----------
-// Datei notizen.json: {todos, pinns, tote}. Jeder Eintrag hat t (angelegt) und u (zuletzt geändert),
+// Datei notizen.json: {todos, einkauf, pinns, tote, einst}. Jeder Eintrag hat t (angelegt) und u (zuletzt geändert),
 // "tote" merkt sich gelöschte Einträge, damit sie nicht vom anderen Handy zurückkommen.
 let tomb = lies('tp-tomb', {});
-todos.concat(pinns).forEach(x => { if (!x.u) x.u = x.t; });
+todos.concat(pinns, einkauf).forEach(x => { if (!x.u) x.u = x.t; });
 const sync = {stand: '', fehler: '', laeuft: false, wieder: false};
 const teilAktiv = () => !!((cfg.ghRepo || '').trim() && (cfg.ghToken || '').trim());
 function notizenGeaendert(id) {
-  schreib('tp-todo', todos); schreib('tp-pinn', pinns); schreib('tp-tomb', tomb);
+  schreib('tp-todo', todos); schreib('tp-pinn', pinns); schreib('tp-eink', einkauf); schreib('tp-tomb', tomb);
   zeichne(id);
   clearTimeout(sync.bald); sync.bald = setTimeout(teilen, 800);
 }
@@ -770,12 +783,12 @@ async function teilen() {
   try {
     for (let versuch = 0; ; versuch++) {
       const f = await gh('GET');
-      const fern = Object.assign({todos: [], pinns: [], tote: {}}, f && f.content ? JSON.parse(b64dec(f.content)) : {});
+      const fern = Object.assign({todos: [], pinns: [], einkauf: [], tote: {}}, f && f.content ? JSON.parse(b64dec(f.content)) : {});
       const tote = Object.assign({}, fern.tote);
       Object.keys(tomb).forEach(k => { tote[k] = Math.max(tote[k] || 0, tomb[k]); });
       const grenze = Date.now() - 60 * 864e5;  // Gelöschtes nach 60 Tagen vergessen
       Object.keys(tote).forEach(k => { if (tote[k] < grenze) delete tote[k]; });
-      const neu = {todos: mische(todos, fern.todos, tote), pinns: mische(pinns, fern.pinns, tote), tote};
+      const neu = {todos: mische(todos, fern.todos, tote), einkauf: mische(einkauf, fern.einkauf, tote), pinns: mische(pinns, fern.pinns, tote), tote};
       if (fern.einst) neu.einst = fern.einst;
       if (cfg.einstTeilen !== false) {
         const fe = fern.einst;
@@ -784,8 +797,8 @@ async function teilen() {
           if (!$('einst').classList.contains('offen')) einstUebernehmen(fe);
         } else if (!fe || cfg.einstU > fe.u) neu.einst = {u: cfg.einstU, daten: geteilt(cfg)};
       }
-      todos = neu.todos; pinns = neu.pinns; tomb = tote;
-      schreib('tp-todo', todos); schreib('tp-pinn', pinns); schreib('tp-tomb', tomb);
+      todos = neu.todos; einkauf = neu.einkauf; pinns = neu.pinns; tomb = tote;
+      schreib('tp-todo', todos); schreib('tp-pinn', pinns); schreib('tp-eink', einkauf); schreib('tp-tomb', tomb);
       const text = JSON.stringify(neu, null, 1);
       if (f && text === JSON.stringify(fern, null, 1)) break;  // nichts Neues
       try { await gh('PUT', {message: 'Notizen aktualisiert', content: b64enc(text + '\n'), sha: f ? f.sha : undefined}); break; }
@@ -794,7 +807,7 @@ async function teilen() {
     const z = new Date(); sync.stand = zwei(z.getHours()) + ':' + zwei(z.getMinutes()); sync.fehler = '';
   } catch (e) { sync.fehler = e.message || 'keine Verbindung'; }
   sync.laeuft = false;
-  zeichne('todo'); zeichne('pinn');
+  zeichne('todo'); zeichne('einkauf'); zeichne('pinn');
   if (sync.wieder) { sync.wieder = false; teilen(); }
 }
 setInterval(() => { if (!document.hidden) teilen(); }, 60 * 1000);
@@ -858,7 +871,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { wa
 
 // ---------- Diashow und Wachhalten ----------
 let diaTimer;
-// Automatischer Wechsel über alle Bereiche; Tour und To-Do werden übersprungen,
+// Automatischer Wechsel über alle Bereiche; Tour, To-Do und Einkauf werden übersprungen,
 // und wer gerade dort ist, wird nicht weggeblättert
 // Wer scrollt oder tippt, wird nicht weggeblättert: Pause, bis PAUSE Sekunden lang nichts passiert
 const PAUSE = 10;
