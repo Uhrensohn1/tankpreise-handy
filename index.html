@@ -59,6 +59,17 @@ sup{font-size:.5em;vertical-align:top;position:relative;top:.12em;letter-spacing
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
 .chips button{border-width:1px;border-radius:22px;min-height:40px;font-size:15px}
 .chips button.an{background:var(--ink);color:var(--bg)}
+.wb{border-top:1px solid var(--line);padding:12px 0 14px}
+.wb:first-of-type{border-top:0;padding-top:4px}
+.wk{font-size:16px;color:var(--mute)}
+.wk b{color:var(--ink);font-size:19px}
+.wn{display:flex;align-items:center;gap:14px;margin:2px 0 6px}
+.temp{font-size:clamp(52px,16vw,92px);font-weight:800;line-height:1;letter-spacing:-1px;flex:none}
+.wn small{display:block;color:var(--mute);font-size:15px}
+.wf{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:16px}
+.warn{display:inline-block;border:2px solid var(--ink);border-radius:8px;padding:2px 8px;margin-top:8px;font-weight:700}
+.wetter{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 28px}
+@media (min-width:560px){.wetter .wb{border-top:0;padding-top:4px}}
 @media (orientation:landscape) and (min-width:600px){
   .inhalt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:24px;align-items:start}
   .best{font-size:clamp(64px,13vw,150px)}
@@ -115,7 +126,9 @@ sup{font-size:.5em;vertical-align:top;position:relative;top:.12em;letter-spacing
     <div><label for="e-anzahl">Tankstellen je Seite</label><select id="e-anzahl"><option>3</option><option>5</option><option>8</option></select></div>
     <div><label for="e-korridor">Abstand zur Strecke</label><select id="e-korridor"><option value="0.5">0,5 km</option><option value="1">1 km</option><option value="2">2 km</option><option value="3">3 km</option></select></div>
     <div><label for="e-radius">Umkreis Wohnort</label><select id="e-radius"><option value="3">3 km</option><option value="5">5 km</option><option value="10">10 km</option><option value="15">15 km</option></select></div>
-    <div><label for="e-dia">Seiten automatisch wechseln</label><select id="e-dia"><option value="0">aus</option><option value="15">alle 15 s</option><option value="30">alle 30 s</option><option value="60">jede Minute</option></select></div>
+    <div><label for="e-hin">Hinweg (fürs Wetter)</label><select id="e-hin"><option value="5">5 Uhr</option><option value="6">6 Uhr</option><option value="7">7 Uhr</option><option value="8">8 Uhr</option><option value="9">9 Uhr</option></select></div>
+    <div><label for="e-rueck">Rückweg (fürs Wetter)</label><select id="e-rueck"><option value="14">14 Uhr</option><option value="15">15 Uhr</option><option value="16">16 Uhr</option><option value="17">17 Uhr</option><option value="18">18 Uhr</option><option value="19">19 Uhr</option></select></div>
+    <div><label for="e-dia">Seiten automatisch wechseln (ohne Tour)</label><select id="e-dia"><option value="0">aus</option><option value="15">alle 15 s</option><option value="30">alle 30 s</option><option value="60">jede Minute</option></select></div>
   </div>
   <label class="schalter"><input type="checkbox" id="e-wach"> Bildschirm anlassen (für die Wand)</label>
   <button id="vollbild">Vollbild</button>
@@ -123,7 +136,7 @@ sup{font-size:.5em;vertical-align:top;position:relative;top:.12em;letter-spacing
   <h3>Tankerkönig-Schlüssel</h3>
   <label for="e-key">Aus der E-Mail von Tankerkönig. Ohne Schlüssel laufen Demo-Daten.</label>
   <input id="e-key" autocomplete="off" spellcheck="false" placeholder="12345678-abcd-…">
-  <p class="leise">Preise: Tankerkönig (MTS-K, CC BY 4.0). Strecken und Ortssuche: OpenStreetMap.</p>
+  <p class="leise">Preise: Tankerkönig (MTS-K, CC BY 4.0). Strecken und Ortssuche: OpenStreetMap. Wetter: Open-Meteo.</p>
 </div>
 <div id="meldung" role="status" aria-live="polite"></div>
 
@@ -142,7 +155,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const lies = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
 const schreib = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const STANDARD = {key: '', sorte: 'e5', zuhause: null, personen: [{name: 'Ich', arbeit: null, ueber: null}, {name: 'Partnerin', arbeit: null, ueber: null}],
-  anzahl: 5, korridor: 1, radius: 5, dia: 0, wach: false, touren: [], tour: -1};
+  anzahl: 5, korridor: 1, radius: 5, dia: 0, wach: false, touren: [], tour: -1, hin: 7, rueck: 17};
 const cfg = Object.assign({}, STANDARD, lies('tp-cfg', {}));
 const sichern = () => schreib('tp-cfg', cfg);
 
@@ -259,6 +272,7 @@ let seiten = [], daten = {}, aktiv = 0;
 function seitenListe() {
   const l = [{id: 'heim', titel: cfg.zuhause ? 'Zuhause' : 'Zuhause'}];
   cfg.personen.forEach((p, i) => l.push({id: 'p' + i, titel: p.name || 'Person ' + (i + 1)}));
+  l.push({id: 'wetter', titel: 'Wetter'});
   l.push({id: 'tour', titel: 'Tour'});
   return l;
 }
@@ -310,6 +324,7 @@ function einrichten(text) { return '<div class="hinweis">' + esc(text) + '<p>In 
 function zeichne(id) {
   const el = $('s-' + id); if (!el) return;
   const d = daten[id] || {};
+  if (id === 'wetter') { el.innerHTML = cfg.zuhause ? wetterHtml() : einrichten('Noch kein Wohnort eingetragen.'); return; }
   if (id === 'heim') {
     el.innerHTML = cfg.zuhause ? '<p class="weg">Rund um ' + esc(cfg.zuhause.name) + ' · ' + esc(cfg.radius) + ' km</p>' + block(d) : einrichten('Noch kein Wohnort eingetragen.');
   } else if (id === 'tour') {
@@ -356,6 +371,57 @@ function picker(box, aktuell, waehlen, platzhalter, gesperrt) {
   };
 }
 
+// ---------- Wetter (Open-Meteo, ohne Schlüssel) ----------
+const WMO = {0: 'Klar', 1: 'Überwiegend klar', 2: 'Teils bewölkt', 3: 'Bewölkt', 45: 'Nebel', 48: 'Nebel mit Reif',
+  51: 'Leichter Niesel', 53: 'Niesel', 55: 'Starker Niesel', 56: 'Gefrierender Niesel', 57: 'Gefrierender Niesel',
+  61: 'Leichter Regen', 63: 'Regen', 65: 'Starker Regen', 66: 'Gefrierender Regen', 67: 'Gefrierender Regen',
+  71: 'Leichter Schnee', 73: 'Schnee', 75: 'Starker Schnee', 77: 'Schneegriesel', 80: 'Regenschauer', 81: 'Regenschauer',
+  82: 'Starke Schauer', 85: 'Schneeschauer', 86: 'Schneeschauer', 95: 'Gewitter', 96: 'Gewitter mit Hagel', 99: 'Gewitter mit Hagel'};
+let wetter = null;
+function wetterOrte() {
+  const l = [];
+  if (cfg.zuhause) l.push({titel: 'Zuhause', ort: cfg.zuhause});
+  cfg.personen.forEach((p, i) => { if (p.arbeit) l.push({titel: 'Arbeit ' + (p.name || 'Person ' + (i + 1)), ort: p.arbeit}); });
+  return l;
+}
+async function wetterHolen() {
+  const orte = wetterOrte(); if (!orte.length) return;
+  try {
+    const d = await holen('https://api.open-meteo.com/v1/forecast?timezone=Europe%2FBerlin&forecast_days=2' +
+      '&latitude=' + orte.map(o => o.ort.lat).join(',') + '&longitude=' + orte.map(o => o.ort.lng).join(',') +
+      '&current=temperature_2m,weather_code,wind_speed_10m' +
+      '&hourly=temperature_2m,weather_code,precipitation,precipitation_probability' +
+      '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max');
+    wetter = {orte, d: Array.isArray(d) ? d : [d]};
+  } catch (e) { wetter = {fehler: e.message}; }
+}
+const grad = t => Math.round(t) + '°';
+function fahrt(h, std) {
+  // nächstes Vorkommen dieser Uhrzeit: heute, sonst morgen
+  const z = new Date(); let tag = 'heute';
+  if (z.getHours() >= std) { z.setDate(z.getDate() + 1); tag = 'morgen'; }
+  const k = z.getFullYear() + '-' + String(z.getMonth() + 1).padStart(2, '0') + '-' + String(z.getDate()).padStart(2, '0') + 'T' + String(std).padStart(2, '0') + ':00';
+  const i = h.time.indexOf(k); if (i < 0) return null;
+  const c = h.weather_code[i], t = h.temperature_2m[i], nass = h.precipitation[i] > 0 || (c >= 51 && c <= 99);
+  return {tag, std, t, text: WMO[c] || '', regen: h.precipitation_probability[i],
+    glatt: (t <= 1 && nass) || c === 56 || c === 57 || c === 66 || c === 67 || (c >= 71 && c <= 77) || c === 85 || c === 86 || c === 48};
+}
+function wetterHtml() {
+  if (!wetter) return '<div class="hinweis">Lade …</div>';
+  if (wetter.fehler) return '<div class="hinweis">Wetter nicht abrufbar: ' + esc(wetter.fehler) + '</div>';
+  return '<div class="wetter">' + wetter.orte.map((o, n) => {
+    const d = wetter.d[n]; if (!d || !d.current) return '';
+    const c = d.current, t = d.daily;
+    const wege = [fahrt(d.hourly, +cfg.hin), fahrt(d.hourly, +cfg.rueck)].filter(Boolean);
+    const warn = wege.filter(w => w.glatt);
+    return '<div class="wb"><div class="wk"><b>' + esc(o.titel) + '</b> · ' + esc(o.ort.name) + '</div>' +
+      '<div class="wn"><span class="temp">' + grad(c.temperature_2m) + '</span><span>' + esc(WMO[c.weather_code] || '') +
+      '<small>heute ' + grad(t.temperature_2m_min[0]) + ' bis ' + grad(t.temperature_2m_max[0]) + ' · Regen ' + esc(t.precipitation_probability_max[0]) + '\u00a0% · Wind ' + Math.round(c.wind_speed_10m) + ' km/h</small></span></div>' +
+      '<div class="wf">' + wege.map(w => '<span>' + w.tag + ' ' + w.std + ' Uhr: <b>' + grad(w.t) + '</b> ' + esc(w.text) + (w.regen >= 30 ? ', Regen\u00a0' + esc(w.regen) + '\u00a0%' : '') + '</span>').join('') + '</div>' +
+      (warn.length ? '<div class="warn">Glätte möglich: ' + warn.map(w => w.tag + ' ' + w.std + ' Uhr').join(', ') + '</div>' : '') + '</div>';
+  }).join('') + '</div>';
+}
+
 // ---------- Laden ----------
 let laeuft = false, nochmal = false;
 async function laden(nur) {
@@ -365,6 +431,7 @@ async function laden(nur) {
   try {
     const listen = {};
     for (const id of ziele) {
+      if (id === 'wetter') continue;
       const d = daten[id] = {};
       try {
         if (id === 'heim') { if (cfg.zuhause) d.liste = await tankstellenHeim(cfg.zuhause); }
@@ -374,7 +441,9 @@ async function laden(nur) {
       if (d.liste) listen[id] = d.liste;
     }
     const ids = [].concat.apply([], Object.keys(daten).map(k => (daten[k].liste || []).map(s => s.id)));
+    const w = wetterHolen();
     if (ids.length) await preiseHolen(ids);
+    await w;
     const z = new Date();
     $('stand').textContent = SORTEN[cfg.sorte] + ' · ' + (cfg.key ? '' : 'Demo · ') + 'Stand ' + String(z.getHours()).padStart(2, '0') + ':' + String(z.getMinutes()).padStart(2, '0');
   } catch (e) {
@@ -391,7 +460,16 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { wa
 
 // ---------- Diashow und Wachhalten ----------
 let diaTimer;
-function diaNeu() { clearInterval(diaTimer); if (+cfg.dia > 0) diaTimer = setInterval(() => { if (!$('einst').classList.contains('offen')) gehe(aktiv + 1); }, cfg.dia * 1000); }
+// Automatischer Wechsel: "Tour" wird übersprungen; wer gerade auf "Tour" plant, wird nicht weggeblättert
+function diaNeu() {
+  clearInterval(diaTimer);
+  if (+cfg.dia > 0) diaTimer = setInterval(() => {
+    if ($('einst').classList.contains('offen') || !seiten.length || seiten[aktiv].id === 'tour') return;
+    let i = aktiv;
+    do { i = (i + 1) % seiten.length; } while (seiten[i].id === 'tour' && i !== aktiv);
+    gehe(i);
+  }, cfg.dia * 1000);
+}
 let sperre = null;
 async function wachHalten() {
   if (!cfg.wach) { if (sperre) { sperre.release(); sperre = null; } return; }
@@ -403,7 +481,7 @@ function oeffnen() { fuellen(); $('einst').classList.add('offen'); $('einst').sc
 let geaendert = false;
 function fuellen() {
   $('e-sorte').value = cfg.sorte; $('e-anzahl').value = String(cfg.anzahl); $('e-korridor').value = String(cfg.korridor);
-  $('e-radius').value = String(cfg.radius); $('e-dia').value = String(cfg.dia); $('e-wach').checked = !!cfg.wach; $('e-key').value = cfg.key || '';
+  $('e-radius').value = String(cfg.radius); $('e-dia').value = String(cfg.dia); $('e-hin').value = String(cfg.hin); $('e-rueck').value = String(cfg.rueck); $('e-wach').checked = !!cfg.wach; $('e-key').value = cfg.key || '';
   $('e-name0').value = cfg.personen[0].name; $('e-name1').value = cfg.personen[1].name;
   picker($('p-zuhause'), cfg.zuhause, o => { cfg.zuhause = o; aenderung(); }, 'Ort, Adresse oder Koordinaten');
   [0, 1].forEach(i => {
@@ -412,7 +490,7 @@ function fuellen() {
   });
 }
 function aenderung() { geaendert = true; sichern(); fuellen(); melde('Gespeichert'); }
-[['e-sorte', 'sorte'], ['e-anzahl', 'anzahl'], ['e-korridor', 'korridor'], ['e-radius', 'radius'], ['e-dia', 'dia']].forEach(([id, k]) =>
+[['e-sorte', 'sorte'], ['e-anzahl', 'anzahl'], ['e-korridor', 'korridor'], ['e-radius', 'radius'], ['e-dia', 'dia'], ['e-hin', 'hin'], ['e-rueck', 'rueck']].forEach(([id, k]) =>
   $(id).addEventListener('change', e => { cfg[k] = k === 'sorte' ? e.target.value : +e.target.value; geaendert = true; sichern(); }));
 ['e-name0', 'e-name1'].forEach((id, i) => $(id).addEventListener('change', e => { cfg.personen[i].name = e.target.value.trim() || 'Person ' + (i + 1); geaendert = true; sichern(); }));
 $('e-key').addEventListener('change', e => { cfg.key = e.target.value.trim(); geaendert = true; sichern(); });

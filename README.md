@@ -16,17 +16,19 @@ Alle Einstellungen bleiben **nur auf dem Handy** gespeichert. In diesem Reposito
 keine Orte und keine Schlüssel.
 
 ## Bedienung
-- **Reiter oben** oder **wischen**: Zuhause, Person 1, Person 2, Tour.
+- **Reiter oben** oder **wischen**: Zuhause, Person 1, Person 2, Wetter, Tour.
+- **Wetter:** Wohnort und beide Arbeitsorte, mit Temperatur zur Hin- und Rückfahrt
+  (Uhrzeiten in den Einstellungen) und einem Hinweis bei möglicher Glätte.
 - **Tour:** beliebiges Ziel eingeben. Die festen Arbeitswege bleiben unverändert, die letzten
   Ziele werden gemerkt.
 - **Navi:** öffnet Google Maps mit der Tankstelle als Ziel.
 - Preise aktualisieren sich alle 10 Minuten, oder über den Pfeil oben.
 
 ## Als Bildschirm an der Wand
-In den Einstellungen: **Seiten automatisch wechseln**, **Bildschirm anlassen** und
+In den Einstellungen: **Seiten automatisch wechseln** (die Seite „Tour“ wird dabei übersprungen), **Bildschirm anlassen** und
 **Vollbild**. Das Handy dauerhaft ans Ladegerät hängen. Bei alten Akkus regelmäßig prüfen,
 ob er sich aufbläht.
 
 ## Datenquellen
 Preise: Tankerkönig (MTS-K, CC BY 4.0). Strecken: OSRM / OpenStreetMap.
-Ortssuche: Nominatim / OpenStreetMap. Nur Deutschland, kein Autogas.
+Ortssuche: Nominatim / OpenStreetMap. Wetter: Open-Meteo. Nur Deutschland, kein Autogas.
