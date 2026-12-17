@@ -158,12 +158,13 @@ sup{font-size:.5em;vertical-align:top;position:relative;top:.12em;letter-spacing
   <label class="schalter"><input type="checkbox" id="e-wach"> Bildschirm anlassen (für die Wand)</label>
   <button id="vollbild">Vollbild</button>
 
-  <h3>Notizen teilen (optional)</h3>
-  <p class="leise">Damit To-Do und Pinnwand auf mehreren Handys gleich sind. Einmalig: auf GitHub ein <b>privates</b> Repository anlegen (z. B. „notizen“) und einen
+  <h3>Notizen und Einstellungen teilen (optional)</h3>
+  <p class="leise">Damit To-Do, Pinnwand und Einstellungen auf mehreren Handys gleich sind. Einmalig: auf GitHub ein <b>privates</b> Repository anlegen (z. B. „notizen“) und einen
     <b>Fine-grained Token</b> erstellen, der nur für dieses Repository gilt, mit der Berechtigung <b>Contents: Read and write</b>. Beides auf jedem Handy eintragen.
     Der Token liegt danach auf dem Handy, wer das Handy entsperrt in der Hand hat, könnte ihn auslesen.</p>
   <label for="e-repo">Repository</label><input id="e-repo" autocomplete="off" spellcheck="false" placeholder="benutzername/notizen">
   <label for="e-token">Token</label><input id="e-token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…">
+  <label class="schalter"><input type="checkbox" id="e-einstteilen"> Auch Einstellungen abgleichen (Sorte, Orte, Personen, Arbeitszeiten, Touren, Schlüssel; nicht: Blättern, Bildschirm, Vollbild)</label>
   <p><button id="e-sync">Jetzt abgleichen</button> <span class="leise" id="e-syncinfo"></span></p>
 
   <h3>Tankerkönig-Schlüssel</h3>
@@ -197,7 +198,18 @@ const STANDARD = {key: '', sorte: 'e5', zuhause: null, personen: [{name: 'Ich', 
   anzahl: 5, korridor: 1, radius: 5, dia: 0, wach: false, touren: [], tour: -1, hin: 7, rueck: 17};
 const cfg = Object.assign({}, STANDARD, lies('tp-cfg', {}));
 cfg.personen.forEach(p => { if (p.hin == null) p.hin = cfg.hin || 7; if (p.rueck == null) p.rueck = cfg.rueck || 17; });
-const sichern = () => schreib('tp-cfg', cfg);
+// Diese Einstellungen gelten für alle Handys und werden mit den Notizen abgeglichen.
+// Nur auf diesem Gerät bleiben: automatisches Blättern, Bildschirm anlassen, gewählte Tour,
+// Diagramm-Ansicht und die Zugangsdaten zum Teilen.
+const GETEILT = ['key', 'sorte', 'zuhause', 'personen', 'anzahl', 'korridor', 'radius', 'touren'];
+const geteilt = c => { const o = {}; GETEILT.forEach(k => { o[k] = c[k]; }); return o; };
+if (cfg.einstU == null) cfg.einstU = cfg.zuhause ? 1 : 0;  // schon eingerichtet, aber noch nie abgeglichen
+let letzteEinst = JSON.stringify(geteilt(cfg));
+const sichern = () => {
+  const j = JSON.stringify(geteilt(cfg));
+  if (j !== letzteEinst) { letzteEinst = j; cfg.einstU = Date.now(); clearTimeout(sync.bald); sync.bald = setTimeout(teilen, 800); }
+  schreib('tp-cfg', cfg);
+};
 
 let meldTimer;
 function melde(t) { const m = $('meldung'); m.textContent = t; m.style.display = 'block'; clearTimeout(meldTimer); meldTimer = setTimeout(() => { m.style.display = 'none'; }, 3500); }
@@ -328,7 +340,7 @@ async function preiseHolen(ids) {
   preise = neu;
 }
 
-const VERSION = '2026-12-17 g';
+const VERSION = '2026-12-17 h';
 // Ausweichweg: Preise aus list.php (enthält bei type=all die Preise) statt aus prices.php
 async function preiseAusListen(ursache) {
   const kreise = [];
@@ -675,7 +687,7 @@ function notizSeite(el, id) {
     el.querySelector('input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); hinzu(id); } });
   }
   el.querySelector('.ls').innerHTML = todo ? todoHtml() : pinnHtml();
-  el.querySelector('.sync').textContent = !teilAktiv() ? 'Nur auf diesem Gerät gespeichert. Teilen mit anderen Handys: Einstellungen → Notizen teilen.' :
+  el.querySelector('.sync').textContent = !teilAktiv() ? 'Nur auf diesem Gerät gespeichert. Teilen mit anderen Handys: Einstellungen → Notizen und Einstellungen teilen.' :
     sync.fehler ? 'Abgleich fehlgeschlagen: ' + sync.fehler + ' (wird erneut versucht)' :
     'Geteilt über GitHub' + (sync.stand ? ', abgeglichen ' + sync.stand + ' Uhr' : ', wird abgeglichen …');
 }
@@ -742,6 +754,15 @@ function mische(lok, fern, tote) {
   lok.concat(fern || []).forEach(x => { if (!x || !x.id) return; const a = m[x.id]; if (!a || (x.u || x.t) > (a.u || a.t)) m[x.id] = x; });
   return Object.keys(m).map(k => m[k]).filter(x => !(tote[x.id] >= (x.u || x.t))).sort((a, b) => b.t - a.t);
 }
+function einstUebernehmen(fe) {
+  GETEILT.forEach(k => { if (fe.daten[k] !== undefined) cfg[k] = fe.daten[k]; });
+  cfg.personen.forEach(p => { if (p.hin == null) p.hin = 7; if (p.rueck == null) p.rueck = 17; });
+  if (cfg.tour >= cfg.touren.length) cfg.tour = cfg.touren.length ? 0 : -1;
+  cfg.einstU = fe.u; letzteEinst = JSON.stringify(geteilt(cfg));
+  schreib('tp-cfg', cfg);
+  melde('Einstellungen vom anderen Handy übernommen');
+  aufbauen(); laden();
+}
 async function teilen() {
   if (!teilAktiv()) return;
   if (sync.laeuft) { sync.wieder = true; return; }
@@ -755,6 +776,14 @@ async function teilen() {
       const grenze = Date.now() - 60 * 864e5;  // Gelöschtes nach 60 Tagen vergessen
       Object.keys(tote).forEach(k => { if (tote[k] < grenze) delete tote[k]; });
       const neu = {todos: mische(todos, fern.todos, tote), pinns: mische(pinns, fern.pinns, tote), tote};
+      if (fern.einst) neu.einst = fern.einst;
+      if (cfg.einstTeilen !== false) {
+        const fe = fern.einst;
+        if (fe && fe.daten && fe.u >= cfg.einstU && JSON.stringify(fe.daten) !== letzteEinst) {
+          // anderes Handy hat neuere Einstellungen; nicht übernehmen, solange hier die Einstellungen offen sind
+          if (!$('einst').classList.contains('offen')) einstUebernehmen(fe);
+        } else if (!fe || cfg.einstU > fe.u) neu.einst = {u: cfg.einstU, daten: geteilt(cfg)};
+      }
       todos = neu.todos; pinns = neu.pinns; tomb = tote;
       schreib('tp-todo', todos); schreib('tp-pinn', pinns); schreib('tp-tomb', tomb);
       const text = JSON.stringify(neu, null, 1);
@@ -865,7 +894,7 @@ function oeffnen() { fuellen(); $('einst').classList.add('offen'); $('einst').sc
 let geaendert = false;
 function fuellen() {
   $('e-sorte').value = cfg.sorte; $('e-anzahl').value = String(cfg.anzahl); $('e-korridor').value = String(cfg.korridor);
-  $('e-radius').value = String(cfg.radius); $('e-dia').value = String(cfg.dia); $('e-wach').checked = !!cfg.wach; $('e-key').value = cfg.key || ''; $('e-repo').value = cfg.ghRepo || ''; $('e-token').value = cfg.ghToken || '';
+  $('e-radius').value = String(cfg.radius); $('e-dia').value = String(cfg.dia); $('e-wach').checked = !!cfg.wach; $('e-einstteilen').checked = cfg.einstTeilen !== false; $('e-key').value = cfg.key || ''; $('e-repo').value = cfg.ghRepo || ''; $('e-token').value = cfg.ghToken || '';
   [0, 1].forEach(i => { $('e-hin' + i).value = String(cfg.personen[i].hin); $('e-rueck' + i).value = String(cfg.personen[i].rueck); });
   $('e-name0').value = cfg.personen[0].name; $('e-name1').value = cfg.personen[1].name;
   picker($('p-zuhause'), cfg.zuhause, o => { cfg.zuhause = o; aenderung(); }, 'Ort, Adresse oder Koordinaten');
@@ -888,6 +917,7 @@ $('e-sync').addEventListener('click', async () => {
   await teilen();
   $('e-syncinfo').textContent = sync.fehler ? 'Fehler: ' + sync.fehler : 'Klappt, abgeglichen ' + sync.stand + ' Uhr.';
 });
+$('e-einstteilen').addEventListener('change', e => { cfg.einstTeilen = e.target.checked; sichern(); if (e.target.checked) teilen(); });
 $('e-wach').addEventListener('change', e => { cfg.wach = e.target.checked; sichern(); wachHalten(); });
 $('vollbild').addEventListener('click', () => { const d = document.documentElement; const f = d.requestFullscreen || d.webkitRequestFullscreen; if (f) { try { const r = f.call(d); if (r && r.catch) r.catch(() => melde('Vollbild nicht möglich')); } catch (e) { melde('Vollbild nicht möglich'); } } });
 $('zahnrad').addEventListener('click', oeffnen);
@@ -901,6 +931,7 @@ $('fertig').addEventListener('click', () => {
   $('einst').classList.remove('offen');
   diaNeu();
   if (geaendert) { geaendert = false; aufbauen(); laden(); } else markiere();
+  teilen();
 });
 
 // ---------- Start ----------

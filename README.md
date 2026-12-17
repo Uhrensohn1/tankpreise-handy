@@ -38,7 +38,7 @@ Oben die **Bereiche**, darunter deren **Seiten** (antippen oder wischen):
 
 Preise und Wetter aktualisieren sich alle 10 Minuten, oder über den Pfeil oben.
 
-## Notizen zwischen Handys teilen (optional)
+## Notizen und Einstellungen zwischen Handys teilen (optional)
 To-Do und Pinnwand werden dann in einer Datei `notizen.json` in einem **privaten**
 GitHub-Repository gespeichert. Abgeglichen wird nach jeder Änderung und jede Minute.
 Gleichzeitige Änderungen auf zwei Handys werden zusammengeführt, Gelöschtes bleibt gelöscht.
@@ -51,8 +51,14 @@ Einmalig einrichten:
    - **Repository access:** *Only select repositories* → nur `notizen`,
    - **Permissions → Repository permissions → Contents:** *Read and write*,
    - erstellen und den Token (`github_pat_…`) kopieren.
-3. In der App: Einstellungen → **Notizen teilen** → Repository (`benutzername/notizen`) und
+3. In der App: Einstellungen → **Notizen und Einstellungen teilen** → Repository (`benutzername/notizen`) und
    Token eintragen → **Jetzt abgleichen**. Auf jedem Handy, das mitmachen soll.
+
+Neben den Notizen werden auch die Einstellungen abgeglichen (Spritsorte, Wohnort, Personen mit
+Arbeitsort und Arbeitszeiten, Anzahl, Korridor, Umkreis, Touren, Tankerkönig-Schlüssel). Es gilt
+die zuletzt gemachte Änderung. Nur auf dem jeweiligen Gerät bleiben: automatisches Blättern,
+Bildschirm anlassen, gewählte Tour, Diagramm-Ansicht sowie Repository und Token. Abschaltbar
+mit „Auch Einstellungen abgleichen“.
 
 Der Token liegt danach auf dem Handy und gilt nur für dieses eine Repository.
 Läuft er ab, steht in den Notizen „Abgleich fehlgeschlagen“, dann einen neuen eintragen.
