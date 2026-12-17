@@ -325,7 +325,7 @@ async function preiseHolen(ids) {
   preise = neu;
 }
 
-const VERSION = '2026-12-17 e';
+const VERSION = '2026-12-17 f';
 // Ausweichweg: Preise aus list.php (enthält bei type=all die Preise) statt aus prices.php
 async function preiseAusListen(ursache) {
   const kreise = [];
@@ -517,7 +517,7 @@ async function wetterHolen() {
     const d = await holen('https://api.open-meteo.com/v1/forecast?timezone=Europe%2FBerlin&forecast_days=3' +
       '&latitude=' + orte.map(o => o.lat).join(',') + '&longitude=' + orte.map(o => o.lng).join(',') +
       '&current=temperature_2m,weather_code,wind_speed_10m,relative_humidity_2m' +
-      '&hourly=temperature_2m,weather_code,precipitation,precipitation_probability,relative_humidity_2m' +
+      '&hourly=temperature_2m,weather_code,precipitation,precipitation_probability,relative_humidity_2m,wind_speed_10m' +
       '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max');
     const arr = Array.isArray(d) ? d : [d], by = {};
     ids.forEach((id, k) => { by[id] = arr[k]; });
@@ -559,7 +559,7 @@ function wetterSeite(id) {
     (warn.length ? '<div class="warn">Glätte möglich: ' + warn.map(w => esc(w.wer) + ' ' + w.tag + ' ' + w.std + ' Uhr').join(', ') + '</div>' : '') +
     '<p class="leise">Morgen ' + grad(t.temperature_2m_min[1]) + ' bis ' + grad(t.temperature_2m_max[1]) + ' · Regen ' + esc(t.precipitation_probability_max[1]) + '\u00a0%</p></div>' +
     '<div><div class="vt">Tagesverlauf, nächste 24 Stunden</div><svg class="verlauf" data-id="' + id + '" role="img" aria-label="Temperatur und Regen der nächsten 24 Stunden"></svg>' +
-    '<div class="leise">Linie: Temperatur · Balken: Regenwahrscheinlichkeit (hell = es regnet laut Vorhersage) · Zahlen unten: Luftfeuchte</div></div></div>';
+    '<div class="leise">Linie: Temperatur · Balken: Regenwahrscheinlichkeit (hell = es regnet laut Vorhersage). Tabelle je 3 Stunden: höchste Regenwahrscheinlichkeit, Regenmenge in mm, stärkster Wind in km/h, Luftfeuchte.</div></div></div>';
 }
 const TAGE = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 function zeichneVerlauf(el) {
@@ -568,42 +568,55 @@ function zeichneVerlauf(el) {
   const h = d.hourly, z = new Date();
   let s = h.time.indexOf(stdKey(z, z.getHours())); if (s < 0) s = 0;
   const n = Math.min(25, h.time.length - s); if (n < 2) return;
-  const W = svg.clientWidth || (el.clientWidth - 32), H = 244, oben = 48, unten = 40, regenH = 48;
+  // oben das Diagramm (Temperatur, Regenbalken), darunter eine Tabelle alle 3 Stunden
+  const W = svg.clientWidth || (el.clientWidth - 32), links = 62, oben = 48, regenH = 44, basis = 200, zeileH = 16;
+  const reihen = [['Regen %', 'precipitation_probability'], ['Regen mm', 'precipitation'], ['Wind km/h', 'wind_speed_10m'], ['Feuchte %', 'relative_humidity_2m']].filter(r => h[r[1]]);
+  const H = basis + zeileH * (reihen.length + 1) + 6;
   const tz = h.temperature_2m.slice(s, s + n);
   let lo = Math.min.apply(null, tz), hi = Math.max.apply(null, tz);
   if (hi - lo < 4) { const m = (hi + lo) / 2; lo = m - 2; hi = m + 2; }
-  const tH = H - oben - unten - regenH - 10;
-  const x = i => 14 + i * (W - 28) / (n - 1), y = t => oben + (hi - t) / (hi - lo) * tH;
-  const txt = (xx, yy, t, a, w) => '<text x="' + xx.toFixed(1) + '" y="' + yy.toFixed(1) + '" fill="#fff" font-size="13" text-anchor="' + (a || 'middle') + '"' + (w ? ' font-weight="700"' : '') + '>' + t + '</text>';
+  const tH = basis - oben - regenH - 10;
+  const x = i => links + 10 + i * (W - links - 24) / (n - 1), y = t => oben + (hi - t) / (hi - lo) * tH;
+  const txt = (xx, yy, t, a, w, farbe, gr) => '<text x="' + xx.toFixed(1) + '" y="' + yy.toFixed(1) + '" fill="' + (farbe || '#fff') + '" font-size="' + (gr || 13) + '" text-anchor="' + (a || 'middle') + '"' + (w ? ' font-weight="700"' : '') + '>' + t + '</text>';
   let out = '';
-  const bw = Math.max(3, (W - 28) / n - 3);
+  const bw = Math.max(3, (W - links - 24) / n - 3);
   for (let i = 0; i < n; i++) {
     const p = h.precipitation_probability[s + i] || 0;
-    if (p > 0) { const bh = p / 100 * regenH; out += '<rect x="' + (x(i) - bw / 2).toFixed(1) + '" y="' + (H - unten - bh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" fill="#fff" fill-opacity="' + (h.precipitation[s + i] > 0 ? 0.85 : 0.3) + '"/>'; }
+    if (p > 0) { const bh = p / 100 * regenH; out += '<rect x="' + (x(i) - bw / 2).toFixed(1) + '" y="' + (basis - bh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" fill="#fff" fill-opacity="' + (h.precipitation[s + i] > 0 ? 0.85 : 0.3) + '"/>'; }
   }
-  out += '<line x1="0" x2="' + W + '" y1="' + (H - unten) + '" y2="' + (H - unten) + '" stroke="#fff" stroke-opacity=".5"/>';
-  if (lo < 0 && hi > 0) out += '<line x1="0" x2="' + W + '" y1="' + y(0).toFixed(1) + '" y2="' + y(0).toFixed(1) + '" stroke="#fff" stroke-dasharray="2 4"/>' + txt(W - 2, y(0) - 4, '0°', 'end');
+  out += '<line x1="' + links + '" x2="' + W + '" y1="' + basis + '" y2="' + basis + '" stroke="#fff" stroke-opacity=".5"/>';
+  out += txt(0, oben + 4, 'Temp.', 'start', false, '#b5b5b5', 12) + txt(0, basis - 4, 'Regen', 'start', false, '#b5b5b5', 12);
+  if (lo < 0 && hi > 0) out += '<line x1="' + links + '" x2="' + W + '" y1="' + y(0).toFixed(1) + '" y2="' + y(0).toFixed(1) + '" stroke="#fff" stroke-dasharray="2 4"/>' + txt(W - 2, y(0) - 4, '0°', 'end');
   const marken = {};  // gleiche Uhrzeit: Namen zusammenfassen
   fahrzeiten(svg.getAttribute('data-id')).forEach(f => { marken[f.std] = marken[f.std] ? marken[f.std] + ', ' + f.marke : f.marke; });
   const pos = [];
   Object.keys(marken).forEach(k => { for (let i = 0; i < n; i++) if (+h.time[s + i].slice(11, 13) === +k) pos.push({x: x(i), t: marken[k]}); });
   pos.sort((a, b) => a.x - b.x);
-  const rechts = [-1e9, -1e9];  // rechter Rand der Beschriftung je Zeile: nah beieinander -> zweite Zeile
+  const rechts = [-1e9, -1e9];  // nah beieinander -> zweite Zeile
   pos.forEach(m => {
-    const breit = m.t.length * 7 + 10, mx = Math.min(Math.max(m.x, breit / 2), W - breit / 2);
+    const breit = m.t.length * 7 + 10, mx = Math.min(Math.max(m.x, links + breit / 2), W - breit / 2);
     const zeile = mx - breit / 2 < rechts[0] ? 1 : 0; rechts[zeile] = mx + breit / 2;
-    out += '<line x1="' + m.x.toFixed(1) + '" x2="' + m.x.toFixed(1) + '" y1="' + (16 + zeile * 14) + '" y2="' + (H - unten) + '" stroke="#fff" stroke-dasharray="4 4" stroke-opacity=".7"/>' +
+    out += '<line x1="' + m.x.toFixed(1) + '" x2="' + m.x.toFixed(1) + '" y1="' + (16 + zeile * 14) + '" y2="' + basis + '" stroke="#fff" stroke-dasharray="4 4" stroke-opacity=".7"/>' +
       txt(mx, 11 + zeile * 14, esc(m.t));
   });
   out += '<polyline fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" points="' + tz.map((t, i) => x(i).toFixed(1) + ',' + y(t).toFixed(1)).join(' ') + '"/>';
+  // Tabelle: Uhrzeit, dann je Reihe ein Wert pro 3-Stunden-Block
+  const zy = k => basis + zeileH * (k + 1);
+  reihen.forEach((r, k) => { out += txt(0, zy(k + 1), r[0], 'start', false, '#b5b5b5', 11); });
+  const block = (feld, i) => h[feld].slice(s + i, s + Math.min(i + 3, n));
+  const wert = {
+    precipitation_probability: i => Math.round(Math.max.apply(null, block('precipitation_probability', i))),
+    precipitation: i => { const mm = block('precipitation', i).reduce((a, b) => a + (b || 0), 0); return mm >= 0.05 ? mm.toFixed(1).replace('.', ',') : '–'; },
+    wind_speed_10m: i => String(Math.round(Math.max.apply(null, block('wind_speed_10m', i)))),
+    relative_humidity_2m: i => String(Math.round(h.relative_humidity_2m[s + i]))
+  };
   let vorher = -1;
   for (let i = 0; i < n; i += 3) {
     out += '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(tz[i]).toFixed(1) + '" r="3.5" fill="#fff"/>' + txt(x(i), y(tz[i]) - 9, grad(tz[i]), 'middle', true);
     const std = +h.time[s + i].slice(11, 13), dt = new Date(h.time[s + i].slice(0, 10) + 'T12:00:00');
-    // beim Tageswechsel den Wochentag dazuschreiben (z. B. "Do 1")
-    const rf = h.relative_humidity_2m ? h.relative_humidity_2m[s + i] : null;
-    if (rf != null) out += '<text x="' + x(i).toFixed(1) + '" y="' + (H - 23) + '" fill="#b5b5b5" font-size="12" text-anchor="middle">' + Math.round(rf) + '%</text>';
-    out += txt(x(i), H - 5, i === 0 ? 'jetzt' : (std < vorher ? TAGE[dt.getDay()] + ' ' : '') + std + (W < 420 ? '' : ' Uhr'));
+    // beim Tageswechsel den Wochentag dazuschreiben (z. B. "Fr 2")
+    out += txt(x(i), zy(0), i === 0 ? 'jetzt' : (std < vorher ? TAGE[dt.getDay()] + ' ' : '') + std + (W < 420 ? '' : ' Uhr'), 'middle', true, '#fff', 12);
+    reihen.forEach((r, k) => { if (i < n - 1) out += txt(x(i), zy(k + 1), wert[r[1]](i), 'middle', false, '#fff', 12); });
     vorher = std;
   }
   svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('height', H);
